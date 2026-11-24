@@ -28,3 +28,6 @@ out/
 scratch/
 
 # The persistent Relate store in store/ IS committed on purpose: judges must be able to inspect it.
+
+# Private working files (mock-ups contain vault note titles). Never commit.
+_private/
