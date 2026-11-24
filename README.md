@@ -1,5 +1,5 @@
 <!-- README open items (clear each line when done, delete the block when empty):
-- Project: not chosen yet (24 Nov 2026). Every [bracket] below waits on that choice
+- Project: Provenome, every number in an ML paper with its history (chosen 24 Nov 2026). Fill the [brackets] as it is built
 - Logo: make from the product's mark and wordmark; assets/readme/[name]-logo.png and [name]-logo-reversed.png
 - Tagline and description: write once the project is chosen
 - Badges: four to six facts the body restates (Relate mode, Relate version, tests passing, store size, one constraint)
@@ -16,7 +16,7 @@
     <img src="assets/readme/[name]-logo.png" width="440" alt="[Name], [one-line role]">
   </picture>
   -->
-  <b>[Project name]</b>
+  <b>Provenome</b>
 </p>
 
 <p align="center"><i>[tagline: four to twelve words, lower case, no full stop]</i></p>
