@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
+import { useApi } from '../api';
 import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle } from 'lucide-react';
 
 type Answer = { answer?: string; error?: string; queries: string[]; model?: string };
@@ -14,6 +15,7 @@ const SUGGESTED = [
 
 export function AskPage() {
   const { arxiv } = useParams();
+  const route = useApi<{ route: string | null; name: string }>('/api/model');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [a, setA] = useState<Answer | null>(null);
@@ -36,7 +38,8 @@ export function AskPage() {
       <div className="page-head">
         <span className="eyebrow">Ask</span>
         <h1>Ask this paper anything</h1>
-        <p>Claude answers by querying the paper’s Relate store with read-only Cypher. Every query it ran is shown under the answer, so you can check it.</p>
+        <p>A language model answers by querying the paper’s Relate store with read-only Cypher. Every query it ran is shown under the answer, so you can check it.</p>
+        {route.data && <p className="small muted">{route.data.route ? `Answering with ${route.data.name}.` : 'No model is set up, so Ask is off. Everything else works without one.'}</p>}
       </div>
       <form className="addbox ask" onSubmit={submit}>
         <label htmlFor="ask-input" className="sr-only">Your question</label>
@@ -48,26 +51,46 @@ export function AskPage() {
       <div className="filters">
         {SUGGESTED.map((s) => <button key={s} type="button" className="filter" onClick={() => go(s)} disabled={busy}>{s}</button>)}
       </div>
-      {busy && <section className="card card-pad"><p className="muted"><LoaderCircle className="spin" size={18} style={{ verticalAlign: -3 }} /> Querying the store…</p></section>}
+      {busy && <section className="card card-pad"><p className="muted"><LoaderCircle className="spin" size={18} style={{ verticalAlign: -3 }} /> Querying the store. This can take up to a minute.</p></section>}
       {a?.error && (
         <section className="card card-pad answer-card">
-          <div className="section-title"><h2><KeyRound size={20} style={{ verticalAlign: -3 }} /> Claude is not connected</h2></div>
+          <div className="section-title"><h2><KeyRound size={20} style={{ verticalAlign: -3 }} /> The model could not answer</h2></div>
           <p>{a.error}</p>
-          <p className="muted">Everything else in Provenome works without a key. To ask in your own words, set <code>ANTHROPIC_API_KEY</code> before running <code>./run.sh</code>.</p>
+          <p className="muted">Everything else in Provenome works without a model. To ask in your own words, set <code>PROVENOME_GCP_PROJECT</code> (Gemini on Google Cloud) or <code>ANTHROPIC_API_KEY</code> (Claude) before running <code>./run.sh</code>.</p>
         </section>
       )}
       {a?.answer && (
         <section className="card card-pad answer-card">
-          <div className="answer-text">{a.answer.split('\n').map((line, i) => <p key={i}>{line}</p>)}</div>
+          <div className="answer-text"><Formatted text={a.answer} /></div>
           <p className="muted small">{a.queries.length} quer{a.queries.length === 1 ? 'y' : 'ies'} on the store · {a.model}</p>
         </section>
       )}
       {a && a.queries.length > 0 && (
         <section className="card card-pad">
-          <div className="section-title"><h2><Braces size={20} style={{ verticalAlign: -3 }} /> The Cypher Claude ran</h2></div>
+          <div className="section-title"><h2><Braces size={20} style={{ verticalAlign: -3 }} /> The Cypher the model ran</h2></div>
           <div className="stack">{a.queries.map((x, i) => <pre key={i} className="query">{x}</pre>)}</div>
         </section>
       )}
     </>
   );
+}
+
+/** Bold, inline code and bullet lists from the model's Markdown, built as React nodes (no raw HTML). */
+function inline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part, i) =>
+    part.startsWith('**') ? <b key={i}>{part.slice(2, -2)}</b> : part.startsWith('`') ? <code key={i}>{part.slice(1, -1)}</code> : part);
+}
+
+function Formatted({ text }: { text: string }) {
+  const blocks: JSX.Element[] = [];
+  let items: string[] = [];
+  const flush = () => { if (items.length) { blocks.push(<ul key={blocks.length}>{items.map((t, i) => <li key={i}>{inline(t)}</li>)}</ul>); items = []; } };
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*[-*•]\s+(.*)$/);
+    if (m) { items.push(m[1]); continue; }
+    flush();
+    if (line.trim()) blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ''))}</p>);
+  }
+  flush();
+  return <>{blocks}</>;
 }

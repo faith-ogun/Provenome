@@ -517,3 +517,4 @@ pre.query { margin: 0; padding: 16px; border-radius: var(--r-md); background: #1
 .reflink { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .filters { min-width: 0; }
 @media (max-width: 900px) { .filters { flex-wrap: wrap; } .filter { white-space: normal; } }
+.answer-card ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }

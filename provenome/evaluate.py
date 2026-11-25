@@ -161,14 +161,14 @@ def grade(item: dict, text: str) -> bool:
 # ------------------------------------------------------------------ running
 
 def run(limit: int | None, papers: list[str] | None) -> dict:
-    from .ask import answer, client
+    from .ask import answer, route_name
 
     qs = json.loads((EVALS / "questions.json").read_text())["questions"]
     if papers:
         qs = [q for q in qs if q["paper"] in papers]
     if limit:
         qs = qs[:limit]
-    _, _, route = client()
+    route = route_name()
     results = []
     for i, q in enumerate(qs, 1):
         row = {"id": q["id"], "question": q["question"], "expected": q["answer"]}

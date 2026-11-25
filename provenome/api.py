@@ -320,9 +320,9 @@ class Question(BaseModel):
     question: str
 
 
-@app.get("/api/claude")
-def claude_route():
-    """Whether Ask has a route to Claude configured: Google Cloud, the Anthropic API, or none."""
+@app.get("/api/model")
+def model_route():
+    """Which model Ask will use: Gemini on Google Cloud, Claude, or none."""
     from .ask import connected
     return connected()
 

@@ -78,7 +78,7 @@ On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds b
 |---|---|
 | Site (`web/`) | Library, Add a paper, and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask. Shows the Cypher behind every panel. |
 | API (`provenome/api.py`) | Opens a paper’s store read-only for each request, runs Cypher, returns the answer with its queries. Runs ingestion jobs in the background. |
-| Agent (`provenome/ask.py`) | Optional. Claude Opus 5.5 with two tools, the store’s schema and a read-only Cypher query. |
+| Agent (`provenome/ask.py`) | Optional. A language model with two tools, the store’s schema and a read-only Cypher query: Gemini 4 Neon on Google Cloud, or Claude Opus 5.5 with an Anthropic key. |
 | Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. |
 | Pipeline (`provenome/`) | Reads arXiv, the LaTeX source, git, GitHub and Hugging Face; matches numbers across versions; runs the checks; writes the store. |
 
@@ -102,7 +102,7 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 .venv/bin/python -m pytest tests
 ```
 
-No account, key or server is needed: the committed stores open offline, and adding a paper only needs the network. Ask is the one optional part. It reaches Claude through Google Cloud (set `PROVENOME_GCP_PROJECT`, signed in with `gcloud auth application-default login`) or through the Anthropic API (set `ANTHROPIC_API_KEY`).
+No account, key or server is needed: the committed stores open offline, and adding a paper only needs the network. Ask is the one optional part. It uses Gemini on Google Cloud (set `PROVENOME_GCP_PROJECT`, signed in with `gcloud auth application-default login`) or Claude through the Anthropic API (set `ANTHROPIC_API_KEY`).
 
 ## Where the data lives
 
@@ -160,7 +160,7 @@ assets/readme/      the logo and the screenshot above
 | Graph | Relate by Neo4j 1.2.0, single-file stores, Cypher |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
 | Site | React 18, TypeScript, Vite, lucide icons, Figtree |
-| Agent (optional) | Claude Opus 5.5 through the Anthropic SDK tool runner, on Google Cloud or the Anthropic API |
+| Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
 | Sources | arXiv OAI-PMH and e-prints, GitHub, Hugging Face |
 
 ## License

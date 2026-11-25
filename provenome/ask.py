@@ -4,11 +4,13 @@ Claude answers by running Cypher on the paper's Relate store through two read-on
 the store's schema and a query, and every query it runs is returned with the answer. The
 store is opened read-only, so the agent cannot change it.
 
-Two ways to reach Claude, chosen automatically:
-- Google Cloud (Vertex AI): set PROVENOME_GCP_PROJECT (in the environment or in .env at the
-  repository root). Uses the Google sign-in already on the machine
-  (`gcloud auth application-default login`), so no API key is needed.
-- The Anthropic API: an ANTHROPIC_API_KEY or an `ant auth login` profile.
+Which model, chosen automatically (or set PROVENOME_PROVIDER to "gemini" or "claude"):
+- Gemini on Google Cloud (Vertex AI) when PROVENOME_GCP_PROJECT is set (in the environment or in
+  .env at the repository root). It uses the Google sign-in already on the machine
+  (`gcloud auth application-default login`), so no API key is needed. PROVENOME_GEMINI_MODEL
+  picks the model (default gemini-4-neon).
+- Claude through the Anthropic API when ANTHROPIC_API_KEY is set (or on Vertex AI with
+  PROVENOME_PROVIDER=claude, once Claude is enabled in Model Garden).
 Everything else in Provenome works with neither.
 """
 
@@ -24,6 +26,10 @@ import relate
 from anthropic import beta_tool
 
 MODEL = "claude-opus-5-5"
+GEMINI_MODEL = "gemini-4-neon"
+SCHEMA_QUERY = ("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
+                "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties")
+ALONE = "You answer questions about machine-learning papers from what you know. If you do not know, say so. Write plain British English."
 MAX_ROWS = 60
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -66,11 +72,34 @@ def load_env() -> None:
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
+def provider() -> str | None:
+    """'gemini', 'claude', or None when no model is set up."""
+    load_env()
+    chosen = os.environ.get("PROVENOME_PROVIDER", "").lower()
+    if chosen in ("gemini", "claude"):
+        return chosen
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return "claude"
+    if os.environ.get("PROVENOME_GCP_PROJECT"):
+        return "gemini"
+    return None
+
+
+def route_name() -> str:
+    p = provider()
+    project = os.environ.get("PROVENOME_GCP_PROJECT")
+    if p == "gemini":
+        return f"{os.environ.get('PROVENOME_GEMINI_MODEL', GEMINI_MODEL)} on Google Cloud ({project})"
+    if p == "claude":
+        return f"{MODEL} on " + (f"Google Cloud ({project})" if project and not os.environ.get("ANTHROPIC_API_KEY") else "the Anthropic API")
+    return "no model"
+
+
 def client() -> tuple[anthropic.Anthropic | anthropic.AnthropicVertex, dict, str]:
     """The Claude client, the extra request options that route supports, and a name for the route."""
     load_env()
     project = os.environ.get("PROVENOME_GCP_PROJECT")
-    if project:
+    if project and not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         region = os.environ.get("PROVENOME_GCP_REGION", "global")
         return anthropic.AnthropicVertex(project_id=project, region=region), {}, f"Google Cloud ({project})"
     # The Anthropic API: refusals are retried on a fallback model by the server.
@@ -78,13 +107,8 @@ def client() -> tuple[anthropic.Anthropic | anthropic.AnthropicVertex, dict, str
 
 
 def connected() -> dict:
-    """Whether a route to Claude is configured (not whether it works). For the UI."""
-    load_env()
-    if os.environ.get("PROVENOME_GCP_PROJECT"):
-        return {"route": "gcp", "project": os.environ["PROVENOME_GCP_PROJECT"]}
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
-        return {"route": "anthropic"}
-    return {"route": None}
+    """Which model Ask will use (not whether it works). For the UI."""
+    return {"route": provider(), "name": route_name()}
 
 
 class _Session:
@@ -131,15 +155,59 @@ def _explain(e: Exception, route: str) -> str:
         return f"Could not reach {route}."
     if isinstance(e, anthropic.APIStatusError):
         return f"{route} returned {e.status_code}: {e.message}"
-    return f"No route to Claude is set up. Set PROVENOME_GCP_PROJECT (Google Cloud) or ANTHROPIC_API_KEY. ({type(e).__name__}: {e})"
+    return f"No model is set up. Set PROVENOME_GCP_PROJECT (Gemini on Google Cloud) or ANTHROPIC_API_KEY (Claude). ({type(e).__name__}: {e})"
+
+
+def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> dict:
+    """Gemini on Vertex AI. With a session it may call the two read-only tools; the SDK runs the loop."""
+    from google import genai
+    from google.genai import errors, types
+
+    project = os.environ["PROVENOME_GCP_PROJECT"]
+    model = os.environ.get("PROVENOME_GEMINI_MODEL", GEMINI_MODEL)
+    route = route_name()
+    c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"))
+    if s is None:
+        cfg = types.GenerateContentConfig(system_instruction=ALONE + system_extra)
+    else:
+        def run_cypher(query: str) -> str:
+            """Run one read-only Cypher query on the paper's Relate store and get the rows back as JSON.
+
+            Args:
+                query: A Cypher query. Writes are refused because the store is opened read-only.
+            """
+            return s.run(query)
+
+        def get_schema() -> str:
+            """List the node labels, relationship types and property names actually present in this store."""
+            return s.run(SCHEMA_QUERY)
+
+        cfg = types.GenerateContentConfig(
+            system_instruction=SYSTEM + system_extra, tools=[run_cypher, get_schema],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
+    try:
+        r = c.chats.create(model=model, config=cfg).send_message(question)
+    except errors.APIError as e:
+        msg = {429: f"{route} is over its quota. Try again in a minute.",
+               403: f"{route} refused the request: the project may not allow this model.",
+               404: f"{route} does not have the model {model}."}.get(e.code, f"{route} returned {e.code}: {e.message}")
+        return {"error": msg, "queries": s.queries if s else [], "route": route}
+    u = r.usage_metadata
+    return {"answer": (r.text or "").strip(), "queries": s.queries if s else [], "model": model, "route": route,
+            "usage": {"input": getattr(u, "prompt_token_count", None), "output": getattr(u, "candidates_token_count", None)}}
 
 
 def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "") -> dict:
-    """Claude's answer. With a store path it may query the store; without one it answers from what it already knows.
+    """The model's answer. With a store path it may query the store; without one it answers from what it already knows.
 
     Returns {"answer", "queries", "model", "route"} or {"error", ...}.
     """
     s = _Session(path, lock or threading.Lock()) if path else None
+    if provider() == "gemini":
+        try:
+            return _answer_gemini(question, s, system_extra)
+        except Exception as e:  # a missing Google sign-in raises here
+            return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": s.queries if s else []}
     try:
         c, extra, route = client()
     except Exception as e:  # a missing Google sign-in raises here
@@ -148,8 +216,7 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
         if s is None:
             final = c.beta.messages.create(
                 model=MODEL, max_tokens=16000, output_config={"effort": "medium"},
-                system="You answer questions about machine-learning papers from what you know. If you do not know, say so. "
-                       "Write plain British English." + system_extra,
+                system=ALONE + system_extra,
                 messages=[{"role": "user", "content": question}], **extra,
             )
         else:
@@ -165,9 +232,7 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
             @beta_tool
             def get_schema() -> str:
                 """List the node labels, relationship types and property names actually present in this store."""
-                return s.run("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
-                             "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k "
-                             "RETURN type(r) AS label, collect(DISTINCT k) AS properties")
+                return s.run(SCHEMA_QUERY)
 
             runner = c.beta.messages.tool_runner(
                 model=MODEL, max_tokens=16000, max_iterations=14, system=SYSTEM + system_extra,
