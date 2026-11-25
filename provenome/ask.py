@@ -18,19 +18,22 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 
 import anthropic
-import relate
 from anthropic import beta_tool
 
 MODEL = "claude-opus-5-5"
 GEMINI_MODEL = "gemini-4-neon"
+GEMINI_TIMEOUT_MS = 120_000  # per request; a tool-using answer makes several
 SCHEMA_QUERY = ("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
                 "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties")
 ALONE = "You answer questions about machine-learning papers from what you know. If you do not know, say so. Write plain British English."
-MAX_ROWS = 60
+QUERY_SECONDS = 20
 ROOT = Path(__file__).resolve().parent.parent
 
 SCHEMA = """The graph: (Paper), (Version {name, n, date}), (Table {key, number, caption, lower_is_better}),
@@ -112,33 +115,25 @@ def connected() -> dict:
 
 
 class _Session:
-    """Read-only access to one store, recording every query the agent runs."""
+    """Read-only access to one store, recording every query the agent runs.
+
+    Each query runs in a child process (provenome.cypher) that is stopped after QUERY_SECONDS, because
+    Relate has no query timeout and a model can write a query that would run for minutes."""
 
     def __init__(self, path: Path, lock: threading.Lock):
         self.path, self.lock, self.queries = path, lock, []
 
     def run(self, query: str) -> str:
         self.queries.append(" ".join(query.split()))
-        with self.lock:
-            conn = relate.connect(str(self.path), read_only=True)
-            try:
-                rows = [{k: _plain(v) for k, v in dict(r).items()} for r in conn.execute(query)]
-            except relate.Error as e:
-                return json.dumps({"error": f"{type(e).__name__}: {e}"})
-            finally:
-                conn.close()
-        out = json.dumps({"rows": rows[:MAX_ROWS], "total_rows": len(rows)}, default=str)
-        return out[:16000]
-
-
-def _plain(v):
-    if isinstance(v, (relate.Node, relate.Relationship)):
-        return {k: _plain(x) for k, x in dict(v).items()}
-    if isinstance(v, dict):
-        return {k: _plain(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [_plain(x) for x in v]
-    return v
+        try:
+            p = subprocess.run([sys.executable, "-m", "provenome.cypher", str(self.path)], input=query, cwd=ROOT,
+                               capture_output=True, text=True, timeout=QUERY_SECONDS)
+        except subprocess.TimeoutExpired:
+            return json.dumps({"error": f"The query ran longer than {QUERY_SECONDS} seconds and was stopped. "
+                                        "Match from a labelled node, filter with WHERE early, and avoid unconnected patterns."})
+        if p.returncode != 0:
+            return json.dumps({"error": (p.stderr.strip().splitlines() or ["the query failed"])[-1][:500]})
+        return p.stdout
 
 
 def _explain(e: Exception, route: str) -> str:
@@ -160,13 +155,15 @@ def _explain(e: Exception, route: str) -> str:
 
 def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> dict:
     """Gemini on Vertex AI. With a session it may call the two read-only tools; the SDK runs the loop."""
+    import httpx
     from google import genai
     from google.genai import errors, types
 
     project = os.environ["PROVENOME_GCP_PROJECT"]
     model = os.environ.get("PROVENOME_GEMINI_MODEL", GEMINI_MODEL)
     route = route_name()
-    c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"))
+    c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"),
+                     http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))  # a hung request fails and is retried
     if s is None:
         cfg = types.GenerateContentConfig(system_instruction=ALONE + system_extra)
     else:
@@ -185,13 +182,27 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> di
         cfg = types.GenerateContentConfig(
             system_instruction=SYSTEM + system_extra, tools=[run_cypher, get_schema],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
-    try:
-        r = c.chats.create(model=model, config=cfg).send_message(question)
-    except errors.APIError as e:
-        msg = {429: f"{route} is over its quota. Try again in a minute.",
-               403: f"{route} refused the request: the project may not allow this model.",
-               404: f"{route} does not have the model {model}."}.get(e.code, f"{route} returned {e.code}: {e.message}")
-        return {"error": msg, "queries": s.queries if s else [], "route": route}
+    r = None
+    for attempt in range(5):
+        try:
+            if s is not None:
+                s.queries.clear()  # a retried attempt starts its record of queries afresh
+            r = c.chats.create(model=model, config=cfg).send_message(question)
+            break
+        except (errors.APIError, httpx.TransportError) as e:
+            # Busy, briefly unavailable or not answering: wait and try again (5, 15, 45, 90 seconds), then give up plainly.
+            code = getattr(e, "code", None) if isinstance(e, errors.APIError) else type(e).__name__
+            if (code in (429, 500, 502, 503, 504) or isinstance(e, httpx.TransportError)) and attempt < 4:
+                wait = (5, 15, 45, 90)[attempt]
+                print(f"  {route} returned {code}; trying again in {wait} s", file=sys.stderr, flush=True)
+                time.sleep(wait)
+                continue
+            if isinstance(e, httpx.TransportError):
+                return {"error": f"{route} did not answer ({code}). Try again in a minute.", "queries": s.queries if s else [], "route": route}
+            msg = {429: f"{route} is over its quota. Try again in a minute.",
+                   403: f"{route} refused the request: the project may not allow this model.",
+                   404: f"{route} does not have the model {model}."}.get(code, f"{route} returned {code}: {e.message}")
+            return {"error": msg, "queries": s.queries if s else [], "route": route}
     u = r.usage_metadata
     return {"answer": (r.text or "").strip(), "queries": s.queries if s else [], "model": model, "route": route,
             "usage": {"input": getattr(u, "prompt_token_count", None), "output": getattr(u, "candidates_token_count", None)}}

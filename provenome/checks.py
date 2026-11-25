@@ -67,11 +67,16 @@ def run(tables: list[MatchedTable], claims: list[dict], method: str | None, orde
                         continue
                     tol = 0.15 if float(c.margin).is_integer() else TOL
                     others = [o for o in nums if o is not c]
-                    if not any(_close(c.value - o.value, c.margin, tol) for o in others):
-                        diffs = ", ".join(f"{c.value:g} − {o.value:g} = {c.value - o.value:+.1f} ({o.column})" for o in others[:4])
-                        add("margin", "fail", v, f"A margin that does not add up: {row}",
-                            f"{label}, {v}: {c.column} is printed as {c.text}, but no cell in the row is {c.margin:+g} below it. {diffs}.",
-                            [idx.get(id(c))], tables_=[t.key])
+                    if any(_close(c.value - o.value, c.margin, tol) for o in others):
+                        continue
+                    if re.search(r"\d\s*%\s*\)", c.text):
+                        # "1482.0 (+2.2%)" is usually relative to a baseline, often in another row of the same
+                        # column (LoRA's latency table). Its base cannot be pinned down, so it is not a finding.
+                        continue
+                    diffs = ", ".join(f"{c.value:g} − {o.value:g} = {c.value - o.value:+.1f} ({o.column})" for o in others[:4])
+                    add("margin", "fail", v, f"A margin that does not add up: {row}",
+                        f"{label}, {v}: {c.column} is printed as {c.text}, but no cell in the row is {c.margin:+g} below it. {diffs}.",
+                        [idx.get(id(c))], tables_=[t.key])
             # 2. bold is best, in whichever direction this table bolds: by row or by column
             _bold(add, t, v, pt, label, idx)
 

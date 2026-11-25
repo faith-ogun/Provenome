@@ -8,7 +8,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const m = useMatch('/papers/:arxiv/*');
   const arxiv = m?.params.arxiv ?? null;
   const { pathname } = useLocation();
-  const lib = useApi<{ papers: PaperSummary[] }>(`/api/papers?r=${pathname === '/' ? 1 : 0}`);
+  // Read the library again on the home page and whenever a different paper opens, so a paper just added appears.
+  const lib = useApi<{ papers: PaperSummary[] }>(`/api/papers?at=${pathname === '/' ? 'home' : arxiv ?? 'other'}`);
   const ov = useApi<Overview>(arxiv ? `/api/papers/${arxiv}` : null);
   const { at, setAt, versions, setVersions } = useAsOf();
 

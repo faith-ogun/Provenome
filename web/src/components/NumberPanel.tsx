@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2 } from 'lucide-react';
 import { day, fmt, tableName, useApi, type NumberDetail, type Version } from '../api';
@@ -15,7 +15,14 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
   const { at } = useAsOf();
   const { data: d, error } = useApi<NumberDetail>(`/api/papers/${arxiv}/numbers/${slug}`);
   const [tab, setTab] = useState<Tab>('story');
+  const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => setTab('story'), [slug]);
+  // Opening a tab brings the tabs to the top of the panel, so what the tab shows is in view.
+  const open = (id: Tab) => {
+    setTab(id);
+    const el = tabsRef.current, box = el?.closest('.inspector');
+    if (el && box) box.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' });
+  };
   if (error) return <aside className="card inspector"><div className="empty"><b>Could not load this number</b><p>{error}</p></div></aside>;
   if (!d) return <aside className="card inspector"><div className="empty"><p>Loading…</p></div></aside>;
 
@@ -55,9 +62,9 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
           <Link key={c.id} to={`/papers/${arxiv}/checks`} className="flag warn"><TriangleAlert />{c.title}</Link>
         ))}
 
-        <div className="tabs" role="tablist">
+        <div className="tabs" role="tablist" ref={tabsRef}>
           {TABS.filter((x) => x.show).map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon />{label}</button>
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => open(id)}><Icon />{label}</button>
           ))}
         </div>
 

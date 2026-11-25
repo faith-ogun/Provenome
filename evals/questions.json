@@ -59,12 +59,12 @@
       "id": "2303.11366:changed-count",
       "paper": "2303.11366",
       "kind": "changed-count",
-      "question": "In Reflexion (arXiv 2303.11366), how many numbers printed in the paper's tables have a different value in v4 than in v1?",
+      "question": "In Reflexion (arXiv 2303.11366), how many numbers printed in the paper's tables have a different value in v4 than in v2?",
       "answer": 0,
       "type": "number",
       "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
       "params": {
-        "a": "v1",
+        "a": "v2",
         "b": "v4"
       }
     },
@@ -246,19 +246,6 @@
       }
     },
     {
-      "id": "2312.00752:changed-count",
-      "paper": "2312.00752",
-      "kind": "changed-count",
-      "question": "In Mamba (arXiv 2312.00752), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
-      "answer": 0,
-      "type": "number",
-      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
-      "params": {
-        "a": "v1",
-        "b": "v2"
-      }
-    },
-    {
       "id": "2312.00752:commits-between",
       "paper": "2312.00752",
       "kind": "commits-between",
@@ -330,60 +317,6 @@
       "type": "date",
       "cypher": "MATCH (k:Checkpoint {kind: 'model'}) RETURN k.id AS id, k.created AS created ORDER BY k.created",
       "params": {}
-    },
-    {
-      "id": "2407.04491:changed-count",
-      "paper": "2407.04491",
-      "kind": "changed-count",
-      "question": "In RealMLP (arXiv 2407.04491), how many numbers printed in the paper's tables have a different value in v3 than in v1?",
-      "answer": 899,
-      "type": "number",
-      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
-      "params": {
-        "a": "v1",
-        "b": "v3"
-      }
-    },
-    {
-      "id": "2407.04491:changed-cell",
-      "paper": "2407.04491",
-      "kind": "changed-cell",
-      "question": "In RealMLP (arXiv 2407.04491), what value did Table D.7 report for the row \u201cbrazilian_houses\u201d, column \u201cRealMLP-TD\u201d, in v1, and what value in v3?",
-      "answer": [
-        0.515,
-        1.076
-      ],
-      "type": "numbers",
-      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
-      "params": {
-        "a": "v1",
-        "b": "v3"
-      }
-    },
-    {
-      "id": "2407.04491:commits-between",
-      "paper": "2407.04491",
-      "kind": "commits-between",
-      "question": "How many commits were made to the code repository of RealMLP (arXiv 2407.04491) (https://github.com/dholzmueller/pytabkit) between the posting of arXiv v1 and v3?",
-      "answer": 48,
-      "type": "number",
-      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
-      "params": {
-        "a": "v1",
-        "b": "v3"
-      }
-    },
-    {
-      "id": "2407.04491:first-commit-after",
-      "paper": "2407.04491",
-      "kind": "first-commit-after",
-      "question": "What is the short hash of the first commit to https://github.com/dholzmueller/pytabkit after arXiv v1 of RealMLP (arXiv 2407.04491) was posted?",
-      "answer": "8b5baad",
-      "type": "hash",
-      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
-      "params": {
-        "a": "v1"
-      }
     },
     {
       "id": "2505.18495:changed-count",

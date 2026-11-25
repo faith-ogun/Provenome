@@ -94,3 +94,15 @@ def test_endpoints(client: TestClient):
     g = client.get(f"/api/papers/0000.00001/graph?slug={slug('tab:gb|Coding|HyenaDNA')}").json()
     assert {e["label"] for e in g["near"]} >= {"Table", "Version", "Check", "Rebuild"}
     assert {e["label"] for e in g["via_table"]} >= {"Claim", "Issue", "Note"}
+
+
+def test_percentage_margin_is_not_a_finding():
+    """LoRA's latency table prints "1482.0 (+2.2%)" against a baseline row: a relative change, not a gap in the row."""
+    from provenome import checks
+    cells = [Cell("Fine-Tune/LoRA", "32 / 512", "1449.4", "1449.4", 1449.4),
+             Cell("Adapter", "32 / 512", "1482.0 (+2.2%)", "1482.0 (+2.2%)", 1482.0, margin=2.2),
+             Cell("Adapter", "1 / 128", "23.9 (+20.7%)", "23.9 (+20.7%)", 23.9, margin=20.7)]
+    t = MatchedTable(key="tab:lat", number="1", caption="Inference latency in milliseconds", lower_is_better=True,
+                     versions={"v1": _pt("v1", cells)})
+    assert not [c for c in checks.run([t], [], "LoRA", ["v1"]) if c["kind"] == "margin"]
+    assert [c for c in bundle()["checks"] if c["kind"] == "margin"]  # the absolute margin in HyenaDNA still fails

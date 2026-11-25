@@ -1,7 +1,7 @@
 """The evaluation: does the Relate store let a model answer questions it cannot answer alone?
 
   python -m provenome.evaluate build        write evals/questions.json from the stores (no model, no network)
-  python -m provenome.evaluate run          ask Claude every question twice, alone and with the store; grade; report
+  python -m provenome.evaluate run          ask the model every question twice, alone and with the store; grade; report
   python -m provenome.evaluate run --limit 5 --papers 2306.15794
 
 Every question's answer is computed by a Cypher query on the paper's store, and the query is kept
@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import statistics
+import subprocess
 import threading
 import time
 from datetime import datetime, timezone
@@ -38,27 +40,44 @@ def _short(title: str, method: str | None) -> str:
     return method if method and (re.search(r"[A-Z].*[A-Z]", method) or method == head) else head
 
 
+def _local_only(path: Path) -> bool:
+    """True for a store git ignores, so the question set covers only stores anyone who clones the repo has."""
+    try:
+        return subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=STORE.parent, capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def build() -> list[dict]:
     """Questions from every store in the library, with answers and the Cypher that produced them."""
     out: list[dict] = []
     for path in sorted(STORE.glob("*.rl")):
+        if _local_only(path):
+            continue  # a store kept out of git (RealMLP): judges would not have it, so it has no questions
         conn = relate.connect(str(path), read_only=True)
         try:
             p = _rows(conn, "MATCH (p:Paper) RETURN p.arxiv AS arxiv, p.title AS title, p.method AS method")[0]
             name = f"{_short(p['title'], p['method'])} (arXiv {p['arxiv']})"
-            vs = _rows(conn, "MATCH (v:Version) RETURN v.name AS name, v.date AS date ORDER BY v.n")
+            vs = _rows(conn, "MATCH (v:Version) RETURN v.name AS name, v.date AS date, v.tables AS tables ORDER BY v.n")
             first, last = vs[0], vs[-1]
+            # Compare tables from the first version whose tables were read: a version posted as a PDF only
+            # (Mamba's v1) or with no tables (Reflexion's v1) would make "0 changed" an empty comparison.
+            read = [v for v in vs if v.get("tables")]
+            t_first = read[0] if read else first
 
             def add(kind: str, question: str, answer, atype: str, cypher: str, **params):
                 out.append({"id": f"{p['arxiv']}:{kind}", "paper": p["arxiv"], "kind": kind, "question": question,
                             "answer": answer, "type": atype, "cypher": " ".join(cypher.split()), "params": params})
 
-            if len(vs) > 1:
+            both = """MATCH (n:Number)-[:VALUE_IN]->(:Version {name: $a}), (n)-[:VALUE_IN]->(:Version {name: $b})
+                      RETURN count(n) AS n"""
+            if t_first is not last and _rows(conn, both, a=t_first["name"], b=last["name"])[0]["n"]:
+                first_t = t_first
                 q = """MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b})
                        WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n"""
-                n = _rows(conn, q, a=first["name"], b=last["name"])[0]["n"]
+                n = _rows(conn, q, a=first_t["name"], b=last["name"])[0]["n"]
                 add("changed-count", f"In {name}, how many numbers printed in the paper's tables have a different value in "
-                    f"{last['name']} than in {first['name']}?", n, "number", q, a=first["name"], b=last["name"])
+                    f"{last['name']} than in {first_t['name']}?", n, "number", q, a=first_t["name"], b=last["name"])
 
                 q = """MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}),
                              (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b})
@@ -66,12 +85,12 @@ def build() -> list[dict]:
                        RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours,
                               abs(b2.value - a.value) AS delta
                        ORDER BY ours DESC, delta DESC, t LIMIT 1"""
-                r = _rows(conn, q, a=first["name"], b=last["name"])
+                r = _rows(conn, q, a=first_t["name"], b=last["name"])
                 if r:
                     r = r[0]
                     add("changed-cell", f"In {name}, what value did Table {r['t']} report for the row “{r['row']}”, column "
-                        f"“{r['col']}”, in {first['name']}, and what value in {last['name']}?", [r["va"], r["vb"]], "numbers", q,
-                        a=first["name"], b=last["name"])
+                        f"“{r['col']}”, in {first_t['name']}, and what value in {last['name']}?", [r["va"], r["vb"]], "numbers", q,
+                        a=first_t["name"], b=last["name"])
 
             # Prefer a draft value that matches no printed version at all: the telling kind.
             q = """MATCH (n:Number)-[d:DRAFT_IN]->(v:Version), (n)-[p:VALUE_IN]->(v), (n)-[:OF]->(t:Table)-[i:IN]->(v)
@@ -160,7 +179,11 @@ def grade(item: dict, text: str) -> bool:
 
 # ------------------------------------------------------------------ running
 
-def run(limit: int | None, papers: list[str] | None) -> dict:
+def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
+    """Ask every question twice, three at a time. Progress is saved after each question, so a run
+    that stops (a network error, a closed laptop) resumes where it left off."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     from .ask import answer, route_name
 
     qs = json.loads((EVALS / "questions.json").read_text())["questions"]
@@ -169,40 +192,80 @@ def run(limit: int | None, papers: list[str] | None) -> dict:
     if limit:
         qs = qs[:limit]
     route = route_name()
-    results = []
-    for i, q in enumerate(qs, 1):
+    out = EVALS / "results"
+    out.mkdir(parents=True, exist_ok=True)
+    partial = out / "partial.json"
+    done: dict[str, dict] = {}
+    if partial.exists():
+        saved = json.loads(partial.read_text())
+        if saved.get("route") == route:
+            done = {r["id"]: r for r in saved["results"]}
+    lost = lambda r: any(r.get(c, {}).get("error") for c in ("alone", "with_store"))
+    stale = lambda q: done[q["id"]].get("question") != q["question"] or done[q["id"]].get("expected") != q["answer"]
+    todo = [q for q in qs if q["id"] not in done or lost(done[q["id"]]) or stale(q)]
+    print(f"{len(done)} answered already, {len(todo)} to go, through {route}", flush=True)
+    locks = {q["paper"]: threading.Lock() for q in qs}   # one lock per store: Relate allows one connection at a time
+    save_lock = threading.Lock()
+
+    def one(q: dict) -> dict:
         row = {"id": q["id"], "question": q["question"], "expected": q["answer"]}
         for cond, path in (("alone", None), ("with_store", STORE / f"{q['paper']}.rl")):
             t0 = time.time()
-            r = answer(q["question"] + FINAL, path, threading.Lock() if path else None, system_extra=FINAL)
+            r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL)
             if r.get("error"):
-                raise SystemExit(f"Stopped: {r['error']}")
+                row[cond] = {"correct": False, "final": "", "error": r["error"], "queries": len(r.get("queries", [])),
+                             "seconds": round(time.time() - t0, 1)}
+                continue
             row[cond] = {"correct": grade(q, r["answer"]), "final": _final(r["answer"]), "queries": len(r["queries"]),
                          "seconds": round(time.time() - t0, 1), "usage": r.get("usage")}
-        results.append(row)
-        print(f"{i}/{len(qs)} {q['id']}: alone {'right' if row['alone']['correct'] else 'wrong'}, "
-              f"with the store {'right' if row['with_store']['correct'] else 'wrong'}")
+        return row
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(one, q): q for q in todo}
+        for f in as_completed(futures):
+            row = f.result()
+            with save_lock:
+                done[row["id"]] = row
+                partial.write_text(json.dumps({"route": route, "results": list(done.values())}, indent=2))
+            mark = lambda c: "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
+            print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, with the store {mark('with_store')}", flush=True)
+
+    results = [done[q["id"]] for q in qs if q["id"] in done]
+    errors = sum(1 for r in results for c in ("alone", "with_store") if r[c].get("error"))
     score = {c: sum(r[c]["correct"] for r in results) for c in ("alone", "with_store")}
-    report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": route, "n": len(results),
-              "score": score, "results": results}
-    out = EVALS / "results"
-    out.mkdir(parents=True, exist_ok=True)
+    public = re.sub(r" \([^)]*\)$", "", route)  # the saved report leaves out the Google Cloud project id
+    report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": public, "n": len(results),
+              "score": score, "errors": errors, "results": results}
     stamp = report["when"].replace(":", "").replace("-", "")
     (out / f"{stamp}.json").write_text(json.dumps(report, indent=2))
     (EVALS / "RESULTS.md").write_text(_markdown(report))
+    if not errors:
+        partial.unlink(missing_ok=True)
     return report
 
 
 def _markdown(r: dict) -> str:
+    model = r["route"].split(" on ")[0]
+    ws = [x["with_store"] for x in r["results"] if not x["with_store"].get("error")]
     lines = [f"# Evaluation results", "",
-             f"Run {r['when']} through {r['route']}, {r['n']} questions.", "",
+             f"Run {r['when']} through {r['route']}, {r['n']} questions"
+             + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get('errors') else "") + ".", "",
+             "Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count "
+             "between two posting dates, a hidden LaTeX draft. Its answer comes from the Cypher query kept beside it in "
+             "`questions.json`. The model answers every question twice, once alone and once with two read-only tools on the "
+             "paper's Relate store, and ends with a `FINAL:` line that code grades. Questions cover only the stores committed "
+             "to the repository, so anyone can rerun them with `python -m provenome.evaluate run`.", ""]
+    if ws:
+        lines += [f"With the store, the median answer took {statistics.median(w['queries'] for w in ws):g} queries and "
+                  f"{statistics.median(w['seconds'] for w in ws):.0f} seconds.", ""]
+    lines += [
              f"| | Correct |", "|---|---|",
-             f"| Claude alone | {r['score']['alone']} of {r['n']} |",
-             f"| Claude with the Provenome store | {r['score']['with_store']} of {r['n']} |", "",
+             f"| {model} alone | {r['score']['alone']} of {r['n']} |",
+             f"| {model} with the Provenome store | {r['score']['with_store']} of {r['n']} |", "",
              "| Question | Expected | Alone | With the store |", "|---|---|---|---|"]
     for x in r["results"]:
         exp = ", ".join(map(str, x["expected"])) if isinstance(x["expected"], list) else str(x["expected"])
-        mark = lambda c: ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
+        mark = lambda c: "error" if x[c].get("error") else ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
         lines.append(f"| {x['id']} | {exp} | {mark('alone')} | {mark('with_store')} |")
     return "\n".join(lines) + "\n"
 
@@ -227,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
         return 0
     rep = run(a.limit, a.papers)
-    print(f"\nClaude alone: {rep['score']['alone']} of {rep['n']}. With the store: {rep['score']['with_store']} of {rep['n']}.")
+    print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. With the store: {rep['score']['with_store']} of {rep['n']}.")
     return 0
 
 

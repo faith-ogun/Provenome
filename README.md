@@ -1,6 +1,4 @@
 <!-- README open items (clear each line when done, delete the block when empty):
-- Hero GIF: record Add a paper, then Numbers, then a click on HyenaDNA's 87.6 and the Graph tab, 8 to 20 seconds; assets/readme/hero.gif (a still is in place now)
-- Evaluation: run `python -m provenome.evaluate run` once Claude is reachable, then add the score to The journey
 - Built site: commit web/dist before submission so judges need no Node (dist/ is ignored today)
 - Video link: 1 to 2 minute demo, after filming
 - Devpost link: after submission (not before Faith says: the project gallery is public)
@@ -34,14 +32,14 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.2.0-one_file_per_paper-018BFF" alt="Relate 1.2.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-29_passing-2ea043" alt="29 tests passing">
+  <img src="https://img.shields.io/badge/tests-30_passing-2ea043" alt="30 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_15.6_MB-DD611C" alt="Library of 8 papers, 15.6 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.png" width="86%" alt="Provenome showing HyenaDNA's Table 4.1 as a grid. The HyenaDNA column shows each changed cell with its earlier value struck through. The selected cell, Coding vs Intergenomic, opens a panel: 87.6 (+3.5) in version 1, 91.3 in version 2, a hidden draft of 91.1 (+3.5) in the LaTeX source, a laptop rebuild at 90.5, and a failed check on the abstract's claim.">
+  <img src="assets/readme/hero.gif" width="86%" alt="Someone pastes the arXiv id 2106.09685 into Add a paper and Provenome reads LoRA in seconds, ticking off each stage from finding every arXiv version to writing the Relate store, then opens the paper: 12 numbers changed across 2 versions and 13 commits between them. They switch to HyenaDNA, open Table 4.1 and click Coding vs Intergenomic, where the panel shows 87.6 (+3.5) in version 1, 91.3 in version 2, a hidden draft of 91.1 and a laptop rebuild at 90.5. The Graph tab then draws the Relate nodes around that one number: its versions, its table, and the checks that flag it.">
 </p>
 
 ---
@@ -92,8 +90,8 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 # set up and serve the site and API on http://localhost:8000 (tested on Python 3.14 and Node 24)
 ./run.sh
 
-# add any arXiv paper from the command line (or use "Add a paper" in the site)
-.venv/bin/python -m provenome ingest 2306.15794
+# add any arXiv paper from the command line (or use "Add a paper" in the site); LoRA takes about 9 seconds
+.venv/bin/python -m provenome ingest 2106.09685
 
 # query a store yourself
 .venv/bin/python -c "import relate; c = relate.connect('store/2306.15794.rl', read_only=True); print([dict(r) for r in c.execute('MATCH (n:Number) WHERE n.changed RETURN count(n) AS changed')])"
@@ -119,7 +117,7 @@ The persistent Relate stores are in [`store/`](./store/), committed so you can o
 | Mamba (2312.00752) | 2 | 325 | 0 | 0 |
 | Reflexion (2303.11366) | 4 | 56 | 0 | 0 |
 
-Sources: arXiv metadata (CC0) and each version’s LaTeX source; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 34 questions about these papers, each with the Cypher query that produced its answer.
+Sources: arXiv metadata (CC0) and each version’s LaTeX source; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 29 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
 
 ## The journey
 
@@ -129,12 +127,14 @@ The first site showed that one paper, assembled by hand. A paper typed in by han
 
 The checks were tuned against the other papers. The first run flagged 74 bold cells in BEND and 242 "two values" warnings in RealMLP; reading them showed bold that marks the best of one group, and appendix tables run under different settings. The bold check now follows whichever direction a table bolds in and reports one note per table, and the two-values check fires only when the main text and an appendix disagree, which is HyenaDNA’s case. A cold ingest of HyenaDNA, network included, takes 7.6 seconds on the same Mac.
 
+The evaluation came last. Each question asks for a fact a model cannot have learned, such as a cell's value in one arXiv version or the number of commits between two posting dates, and its answer comes from a Cypher query kept beside it. On 25 November 2026 Gemini 4 Neon on Google Cloud answered 29 of 29 correctly with the store and 0 of 29 alone, where it said each time that it did not know; with the store the median answer took 4 queries and 27 seconds. The first run, on 34 questions, scored 32. One miss was a wrong question: Mamba's v1 is on arXiv as a PDF only, so "how many numbers changed since v1" compared nothing, and the set now compares from the first version whose tables were read. The other was RealMLP's change count, where the model used up its 14 tool calls before answering; RealMLP's store is kept out of git, so its questions left the set and anyone who clones the repository can rerun every one. That run also showed that a query the model writes can run for minutes, since Relate has no query timeout, so each one now runs in a child process that is stopped after 20 seconds.
+
 ## What this is not
 
 - **A verdict on why a number moved.** Provenome shows what changed in the same window: commits, checkpoint revisions, drafts, issues. It labels these as candidates and leaves the cause to the authors.
 - **An automatic rebuild.** Rebuilds need the model’s compute; Provenome holds the ones a reviewer attaches, with their settings and source.
 - **A complete table reader.** It reads tables from LaTeX. Tables drawn inside figures, single commented-out cells, and papers with no LaTeX source on arXiv are not read yet (those papers still get versions, code and checkpoints).
-- **Finished.** The evaluation set, 34 questions answered by Claude alone and by Claude with the store, is written and its answer key is checked; the run itself is still to come.
+- **A comparison with other tools.** The evaluation asks 29 questions about 8 papers, generated from the stores themselves. It measures whether the store holds answers a model cannot know.
 
 ## Repo layout
 

@@ -10,7 +10,7 @@ from provenome.evaluate import EVALS, grade
 
 def test_question_set_is_well_formed():
     qs = json.loads((EVALS / "questions.json").read_text())["questions"]
-    assert len(qs) >= 30 and len({q["id"] for q in qs}) == len(qs)
+    assert len(qs) >= 25 and len({q["id"] for q in qs}) == len(qs)
     by_id = {q["id"]: q for q in qs}
     assert by_id["2306.15794:changed-cell"]["answer"] == [87.6, 91.3]
     assert by_id["2306.15794:hidden-draft"]["answer"] == 91.1

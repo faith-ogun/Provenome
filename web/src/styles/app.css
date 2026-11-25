@@ -278,8 +278,9 @@ p { margin: 0; }
 .flag { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--r-md); background: var(--fail-soft); color: var(--fail); font-weight: 600; font-size: 16px; text-decoration: none; }
 .flag svg { width: 20px; height: 20px; flex: 0 0 auto; margin-top: 2px; }
 .flag.warn { background: var(--moved-soft); color: var(--moved); }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-.tabs button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 15px; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.inspector .tabs { position: sticky; top: 0; z-index: 2; background: var(--surface); margin-top: -8px; padding-top: 8px; }
+.tabs button { all: unset; cursor: pointer; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 15px; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs button svg { width: 16px; height: 16px; }
 .tabs button[aria-selected='true'] { color: var(--navy); border-bottom-color: var(--orange); }
 .tabs button:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 55%, transparent); }

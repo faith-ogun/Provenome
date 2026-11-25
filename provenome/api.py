@@ -140,14 +140,18 @@ def paper(arxiv: str):
             OPTIONAL MATCH (k:Checkpoint) WITH count(k) AS checkpoints
             OPTIONAL MATCH (r:Rebuild) WITH checkpoints, count(r) AS rebuilds
             OPTIONAL MATCH (n:Note) RETURN checkpoints, rebuilds, count(n) AS notes""")
+        # The number with the most to tell: rebuilt, then flagged by a real finding, then a result (not a size,
+        # time or count) of the paper's own method, then the largest change relative to its first value.
         headline = s.one("""
-            MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed
-            OPTIONAL MATCH (c:Check)-[:FLAGS]->(n)
+            MATCH (p:Paper) MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed
+            OPTIONAL MATCH (c:Check)-[:FLAGS]->(n) WHERE c.kind <> 'changed' AND c.severity IN ['fail', 'warn']
             OPTIONAL MATCH (r:Rebuild)-[:REBUILDS]->(n)
-            WITH n, t, count(DISTINCT c) AS flags, count(DISTINCT r) AS rebuilt
+            WITH n, t, count(DISTINCT c) AS flags, count(DISTINCT r) AS rebuilt,
+                 n.ours OR (p.method IS NOT NULL AND toLower(n.row) CONTAINS toLower(p.method)) AS own,
+                 (n.column + ' ' + n.row) =~ '(?i).*(#|param|sample|flop|hour|time|memory|size|token|seconds|latency|generations|count|number of).*' AS sizelike
             RETURN n.slug AS slug, n.row AS row, n.column AS column, t.number AS table, flags, rebuilt,
-                   abs(n.last - n.first) AS delta
-            ORDER BY rebuilt DESC, flags DESC, delta DESC LIMIT 1""")
+                   CASE WHEN n.first = 0 THEN 0.0 ELSE abs(n.last - n.first) / abs(n.first) END AS rel
+            ORDER BY rebuilt DESC, flags DESC, sizelike ASC, own DESC, rel DESC LIMIT 1""")
     return {"paper": p, "versions": [v["v"] for v in versions], "counts": {**counts, **tables, **between, **extra,
             "commits": repo.get("commits", 0), "issues": repo.get("issues", 0), "reproduce": repo.get("reproduce", 0),
             "checks": {c["severity"]: c["n"] for c in checks}},
