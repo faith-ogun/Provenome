@@ -1,0 +1,96 @@
+"""The store writer and every API endpoint, on a small synthetic paper (no network)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from provenome import api, pipeline
+from provenome.graph import slug, write_store
+from provenome.models import Cell, MatchedNumber, MatchedTable, ParsedTable
+
+
+def _pt(version: str, cells: list[Cell], commented: bool = False) -> ParsedTable:
+    return ParsedTable(version=version, key="tab:gb", label="tab:gb", number=None if commented else "4.1",
+                       caption="GenomicBenchmarks Top-1 accuracy", file="tables/gb.tex", env="table", commented=commented,
+                       header=sorted({c.column for c in cells}), rows=sorted({c.row for c in cells}), cells=cells)
+
+
+def bundle() -> dict:
+    v1 = [Cell("Coding", "CNN", "87.6", "87.6", 87.6), Cell("Coding", "HyenaDNA", "87.6 (+3.5)", "87.6 (+3.5)", 87.6, margin=3.5),
+          Cell("Mouse", "CNN", "69.0", "69.0", 69.0), Cell("Mouse", "HyenaDNA", "84.3 (+15.3)", "84.3 (+15.3)", 84.3, margin=15.3)]
+    v2 = [Cell("Coding", "CNN", "87.6", "87.6", 87.6), Cell("Coding", "HyenaDNA", "91.3", "91.3", 91.3),
+          Cell("Mouse", "CNN", "69.0", "69.0", 69.0), Cell("Mouse", "HyenaDNA", "\\textbf{85.1}", "85.1", 85.1, bold=True)]
+    draft = [Cell("Coding", "HyenaDNA", "91.1 (+3.5)", "91.1 (+3.5)", 91.1, margin=3.5)]
+    t = MatchedTable(key="tab:gb", number="4.1", caption="GenomicBenchmarks Top-1 accuracy", lower_is_better=False,
+                     versions={"v1": _pt("v1", v1), "v2": _pt("v2", v2)}, drafts={"v2": _pt("v2", draft, True)})
+    for row in ("Coding", "Mouse"):
+        for col in ("CNN", "HyenaDNA"):
+            n = MatchedNumber(id=f"tab:gb|{row}|{col}", table="tab:gb", row=row, column=col,
+                              values={v: next(c for c in cells if c.row == row and c.column == col) for v, cells in (("v1", v1), ("v2", v2))})
+            if row == "Coding" and col == "HyenaDNA":
+                n.drafts["v2"] = draft[0]
+            t.numbers.append(n)
+    from provenome import checks, claims
+    cl = claims.extract("v1", "HyenaDNA surpasses SotA on all 2 datasets on average by +9 accuracy points.", [t])
+    found = checks.run([t], cl, "HyenaDNA", ["v1", "v2"])
+    return {
+        "paper": {"arxiv": "0000.00001", "title": "HyenaDNA: test", "authors": ["A", "B"], "abstract": "x", "comments": "test",
+                  "categories": ["cs.LG"], "method": "HyenaDNA", "ingested": "2026-11-25T00:00:00Z", "seconds": 1.0},
+        "versions": [{"name": "v1", "n": 1, "date": "2023-06-27T20:46:34Z", "size": "1kb", "source": "tex", "abstract": "a", "tables": 1},
+                     {"name": "v2", "n": 2, "date": "2023-11-14T07:09:04Z", "size": "1kb", "source": "tex", "abstract": "b", "tables": 1}],
+        "tables": [t], "ours_columns": {"tab:gb": ["HyenaDNA"]}, "claims": cl, "checks": found,
+        "repo": {"url": "https://github.com/x/y", "name": "x/y", "stars": 1},
+        "commits": [{"sha": "a" * 40, "date": "2023-08-11T21:43:59Z", "author": "e", "message": "fix mcc", "files": ["src/a.py"]},
+                    {"sha": "b" * 40, "date": "2023-06-26T06:40:33Z", "author": "e", "message": "first", "files": ["README.md"]}],
+        "issues": [{"number": 37, "title": "Trouble reproducing", "state": "closed", "created": "2023-12-20T05:00:00Z", "closed": None,
+                    "comments": 2, "url": "https://github.com/x/y/issues/37", "body": "Table 4.1", "reproduce": True,
+                    "mentions": [("tab:gb", "names Table 4.1")]}],
+        "checkpoints": [{"id": "o/ck", "kind": "model", "created": "2023-06-22T19:06:15.000Z", "modified": None, "sha": "s",
+                         "license": "mit", "downloads": 1, "weights": [{"file": "w.ckpt", "size": 1, "sha256": "h"}],
+                         "revisions": [{"sha": "r1", "date": "2023-08-13T07:04:19.000Z", "title": "Update README"}]}],
+        "rebuilds": [{"id": "rb", "number": "tab:gb|Coding|HyenaDNA", "final": 90.46, "sd_final": 0.06, "best": 90.72, "sd_best": 0.11,
+                      "epochs": 10, "machine": "M4", "date": "2026-11-24", "by": "test", "source": "test", "settings": "defaults",
+                      "checkpoint": "o/ck", "commit": "aaaaaaa", "seeds": [{"seed": "1", "minutes": 1, "acc": [89.0, 90.5]}]}],
+        "notes": [{"id": "n1", "title": "Validation is the test set", "text": "t", "source": "s", "author": "Reviewer", "verified": True,
+                   "targets": [("Table", "key", "tab:gb")]}],
+    }
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory) -> TestClient:
+    store = tmp_path_factory.mktemp("store")
+    b = bundle()
+    counts = write_store(store / "0000.00001.rl", b)
+    assert counts["Number"] == 4 and counts["relationships"] > 10
+    api.STORE = store
+    pipeline.STORE = store
+    return TestClient(api.app)
+
+
+def test_checks_found_on_synthetic_paper():
+    found = bundle()["checks"]
+    kinds = {c["kind"] for c in found}
+    assert {"margin", "claim", "draft", "changed"} <= kinds
+
+
+def test_endpoints(client: TestClient):
+    assert client.get("/api/papers").json()["papers"][0]["changed"] == 2
+    o = client.get("/api/papers/0000.00001").json()
+    assert o["counts"]["commits_between"] == 1 and o["counts"]["reproduce"] == 1 and o["headline"]["row"] == "Coding"
+    t = client.get("/api/papers/0000.00001/tables").json()["tables"][0]
+    assert t["number"] == "4.1" and len(t["numbers"]) == 4
+    d = client.get(f"/api/papers/0000.00001/numbers/{slug('tab:gb|Coding|HyenaDNA')}").json()
+    assert [v["value"] for v in d["values"]] == [87.6, 91.3]
+    assert d["drafts"][0]["value"] == 91.1 and len(d["commits"]) == 1 and d["issues"][0]["number"] == 37
+    assert d["rebuild"]["rebuild"]["seeds"][0]["acc"] == [89.0, 90.5] and d["notes"][0]["title"].startswith("Validation")
+    assert any(c["kind"] == "margin" for c in d["checks"]) and d["cypher"]
+    ev = client.get("/api/papers/0000.00001/timeline").json()["events"]
+    assert {e["kind"] for e in ev} == {"paper", "code", "checkpoint", "issue", "rebuild"}
+    ch = client.get("/api/papers/0000.00001/checks").json()["checks"]
+    assert ch[0]["check"]["severity"] == "fail"
+    g = client.get(f"/api/papers/0000.00001/graph?slug={slug('tab:gb|Coding|HyenaDNA')}").json()
+    assert {e["label"] for e in g["near"]} >= {"Table", "Version", "Check", "Rebuild"}
+    assert {e["label"] for e in g["via_table"]} >= {"Claim", "Issue", "Note"}

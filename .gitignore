@@ -31,3 +31,10 @@ scratch/
 
 # Private working files (mock-ups contain vault note titles). Never commit.
 _private/
+
+# Downloaded arXiv sources, repository clones and API responses (rebuilt on demand)
+.cache/
+
+# RealMLP (12 MB) is too big for the committed library; add it live with "Add a paper".
+store/2407.04491.rl
+store/.tmp-*

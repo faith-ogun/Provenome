@@ -1,0 +1,396 @@
+"""Read-only API over the Relate stores, plus background ingestion jobs.
+
+Every read opens the paper's store read-only, runs Cypher, and closes it. Responses carry
+the Cypher they ran, so the site can show the query behind each panel. Relate allows one
+connection per store at a time in a process, so reads of one store are serialised by a lock.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+import uuid
+from collections import defaultdict
+from pathlib import Path
+
+import relate
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .pipeline import STAGES, STORE, ingest
+from .sources.arxiv import parse_id
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "web" / "dist"
+app = FastAPI(title="Provenome", docs_url="/api/docs", openapi_url="/api/openapi.json")
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock(path: Path) -> threading.Lock:
+    """One lock per store, created safely when two requests arrive together."""
+    with _locks_guard:
+        return _locks.setdefault(str(path), threading.Lock())
+
+
+def _path(arxiv: str) -> Path:
+    p = STORE / f"{arxiv.replace('/', '_')}.rl"
+    if not p.exists():
+        raise HTTPException(404, f"No store for {arxiv}. Add the paper first.")
+    return p
+
+
+def _plain(v):
+    """Relate values to JSON: nodes and relationships become their properties."""
+    if isinstance(v, (relate.Node, relate.Relationship)):
+        return {k: _plain(x) for k, x in dict(v).items()} if hasattr(v, "keys") else _plain(getattr(v, "properties", {}))
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    if hasattr(v, "isoformat"):
+        return v.isoformat()
+    return v
+
+
+class Store:
+    """One read-only session on a paper's store; records every query it runs."""
+
+    def __init__(self, arxiv: str):
+        self.path = _path(arxiv)
+        self.lock = _lock(self.path)
+        self.cypher: list[str] = []
+
+    def __enter__(self):
+        self.lock.acquire()
+        try:
+            self.conn = relate.connect(str(self.path), read_only=True)
+        except Exception:
+            self.lock.release()
+            raise
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            self.conn.close()
+        finally:
+            self.lock.release()
+
+    def rows(self, q: str, **params) -> list[dict]:
+        self.cypher.append(" ".join(q.split()))
+        return [{k: _plain(v) for k, v in dict(r).items()} for r in self.conn.execute(q, params)]
+
+    def one(self, q: str, **params) -> dict:
+        r = self.rows(q, **params)
+        return r[0] if r else {}
+
+
+# ------------------------------------------------------------------ papers
+
+@app.get("/api/papers")
+def papers():
+    out = []
+    for p in sorted(STORE.glob("*.rl")):
+        try:
+            with Store(p.stem) as s:
+                out.append(s.one("""
+                    MATCH (p:Paper)
+                    OPTIONAL MATCH (v:Version)-[:OF]->(p) WITH p, count(v) AS versions
+                    OPTIONAL MATCH (n:Number) WITH p, versions, count(n) AS numbers, sum(CASE WHEN n.changed THEN 1 ELSE 0 END) AS changed
+                    OPTIONAL MATCH (c:Check) WITH p, versions, numbers, changed,
+                        sum(CASE WHEN c.severity = 'fail' THEN 1 ELSE 0 END) AS fails, count(c) AS findings
+                    RETURN p.arxiv AS arxiv, p.title AS title, p.method AS method, p.comments AS comments,
+                           p.ingested AS ingested, versions, numbers, changed, fails, findings"""))
+        except Exception:
+            continue
+    return {"papers": out}
+
+
+@app.get("/api/papers/{arxiv}")
+def paper(arxiv: str):
+    with Store(arxiv) as s:
+        p = s.one("MATCH (p:Paper) RETURN properties(p) AS p")["p"]
+        versions = s.rows("MATCH (v:Version) RETURN properties(v) AS v ORDER BY v.n")
+        counts = s.one("""
+            MATCH (n:Number)
+            RETURN count(n) AS numbers, sum(CASE WHEN n.changed THEN 1 ELSE 0 END) AS changed,
+                   sum(CASE WHEN n.has_draft THEN 1 ELSE 0 END) AS drafted""")
+        tables = s.one("MATCH (t:Table) WHERE t.printed RETURN count(t) AS tables")
+        checks = s.rows("MATCH (c:Check) RETURN c.severity AS severity, count(*) AS n")
+        claims = s.rows("""
+            MATCH (c:Claim)-[:IN]->(v:Version)
+            OPTIONAL MATCH (c)-[:CITES]->(t:Table)
+            OPTIONAL MATCH (k:Check)-[:FLAGS]->(c)
+            RETURN properties(c) AS claim, v.name AS version, t.number AS table, t.key AS table_key,
+                   collect(properties(k)) AS checks, v.n AS vn, c.id AS cid ORDER BY vn, cid""")
+        repo = s.one("""
+            OPTIONAL MATCH (r:Repo)
+            OPTIONAL MATCH (c:Commit)
+            OPTIONAL MATCH (i:Issue)
+            RETURN properties(r) AS repo, count(DISTINCT c) AS commits, count(DISTINCT i) AS issues,
+                   count(DISTINCT CASE WHEN i.reproduce THEN i END) AS reproduce""")
+        between = s.one("""
+            MATCH (first:Version {n: 1}), (last:Version) WITH first, last ORDER BY last.n DESC LIMIT 1
+            OPTIONAL MATCH (c:Commit) WHERE first.date < c.date < last.date
+            RETURN count(c) AS commits_between""")
+        extra = s.one("""
+            OPTIONAL MATCH (k:Checkpoint) WITH count(k) AS checkpoints
+            OPTIONAL MATCH (r:Rebuild) WITH checkpoints, count(r) AS rebuilds
+            OPTIONAL MATCH (n:Note) RETURN checkpoints, rebuilds, count(n) AS notes""")
+        headline = s.one("""
+            MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed
+            OPTIONAL MATCH (c:Check)-[:FLAGS]->(n)
+            OPTIONAL MATCH (r:Rebuild)-[:REBUILDS]->(n)
+            WITH n, t, count(DISTINCT c) AS flags, count(DISTINCT r) AS rebuilt
+            RETURN n.slug AS slug, n.row AS row, n.column AS column, t.number AS table, flags, rebuilt,
+                   abs(n.last - n.first) AS delta
+            ORDER BY rebuilt DESC, flags DESC, delta DESC LIMIT 1""")
+    return {"paper": p, "versions": [v["v"] for v in versions], "counts": {**counts, **tables, **between, **extra,
+            "commits": repo.get("commits", 0), "issues": repo.get("issues", 0), "reproduce": repo.get("reproduce", 0),
+            "checks": {c["severity"]: c["n"] for c in checks}},
+            "repo": repo.get("repo"), "claims": claims, "headline": headline or None, "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/tables")
+def tables(arxiv: str):
+    with Store(arxiv) as s:
+        ts = s.rows("""
+            MATCH (t:Table)
+            OPTIONAL MATCH (t)-[i:IN]->(v:Version)
+            WITH t, collect({version: v.name, number: i.number, caption: i.caption, header: i.header, rows: i.rows}) AS appears
+            OPTIONAL MATCH (t)-[d:DRAFT_IN]->(dv:Version)
+            RETURN properties(t) AS table, appears, collect(dv.name) AS drafts, t.number AS tnum, t.printed AS printed
+            ORDER BY printed DESC, tnum""")
+        nums = s.rows("""
+            MATCH (n:Number)-[:OF]->(t:Table)
+            OPTIONAL MATCH (n)-[val:VALUE_IN]->(v:Version)
+            WITH n, t, collect({version: v.name, value: val.value, text: val.text, bold: val.bold, margin: val.margin}) AS values
+            OPTIONAL MATCH (n)-[dr:DRAFT_IN]->(dv:Version)
+            WITH n, t, values, collect({version: dv.name, value: dr.value, text: dr.text}) AS drafts
+            OPTIONAL MATCH (c:Check)-[:FLAGS]->(n)
+            WITH n, t, values, drafts, collect(DISTINCT c.severity) AS flags
+            OPTIONAL MATCH (r:Rebuild)-[:REBUILDS]->(n)
+            RETURN t.key AS table, n.slug AS slug, n.row AS row, n.column AS column, n.ours AS ours, n.changed AS changed,
+                   n.position AS position, values, [d IN drafts WHERE d.version IS NOT NULL] AS drafts, flags,
+                   r.final AS rebuilt ORDER BY n.position""")
+    by = defaultdict(list)
+    for n in nums:
+        by[n["table"]].append(n)
+    return {"tables": [{**t["table"], "appears": [a for a in t["appears"] if a.get("version")], "drafts": t["drafts"],
+                        "numbers": by[t["table"]["key"]]} for t in ts], "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/numbers/{slug}")
+def number(arxiv: str, slug: str):
+    with Store(arxiv) as s:
+        n = s.one("""
+            MATCH (n:Number {slug: $slug})-[:OF]->(t:Table)
+            RETURN properties(n) AS number, properties(t) AS table""", slug=slug)
+        if not n:
+            raise HTTPException(404, "No such number")
+        values = s.rows("""
+            MATCH (n:Number {slug: $slug})-[r:VALUE_IN]->(v:Version)
+            RETURN v.name AS version, v.date AS date, r.value AS value, r.text AS text, r.raw AS raw, r.bold AS bold,
+                   r.margin AS margin ORDER BY v.n""", slug=slug)
+        drafts = s.rows("""
+            MATCH (n:Number {slug: $slug})-[r:DRAFT_IN]->(v:Version)
+            RETURN v.name AS version, r.value AS value, r.text AS text, r.raw AS raw, r.file AS file ORDER BY v.n""", slug=slug)
+        appears = s.rows("""
+            MATCH (:Number {slug: $slug})-[:OF]->(t:Table)-[i:IN]->(v:Version)
+            RETURN v.name AS version, i.number AS number, i.caption AS caption, i.file AS file ORDER BY v.n""", slug=slug)
+        checks = s.rows("""
+            MATCH (c:Check)-[:FLAGS]->(:Number {slug: $slug}) RETURN properties(c) AS check
+            UNION
+            MATCH (c:Check)-[:FLAGS]->(:Claim)-[:CITES]->(:Table)<-[:OF]-(:Number {slug: $slug}) RETURN properties(c) AS check""", slug=slug)
+        claims = s.rows("""
+            MATCH (:Number {slug: $slug})-[:OF]->(t:Table)<-[:CITES]-(c:Claim)-[:IN]->(v:Version)
+            RETURN v.name AS version, c.phrase AS phrase, c.text AS text ORDER BY v.n""", slug=slug)
+        # The window in which the value changed: between the last version with the old value and the first with the new.
+        window = None
+        for a, b in zip(values, values[1:]):
+            if a["value"] is not None and b["value"] is not None and abs(a["value"] - b["value"]) > 1e-9:
+                window = (a["version"], a["date"], b["version"], b["date"])
+                break
+        commits, revisions = [], []
+        if window:
+            commits = s.rows("""
+                MATCH (c:Commit) WHERE $start < c.date < $end
+                OPTIONAL MATCH (c)-[:TOUCHES]->(f:File)
+                RETURN c.sha AS sha, c.short AS short, c.date AS date, c.message AS message, c.author AS author,
+                       collect(f.path)[..8] AS files, c.files_touched AS files_touched ORDER BY c.date""",
+                start=window[1], end=window[3])
+            revisions = s.rows("""
+                MATCH (k:Checkpoint)-[:REVISION]->(r:Revision) WHERE $start < r.date < $end
+                RETURN k.id AS checkpoint, r.date AS date, r.title AS title ORDER BY r.date""",
+                start=window[1], end=window[3])
+        checkpoints = s.rows("""
+            MATCH (k:Checkpoint)
+            RETURN k.id AS id, k.kind AS kind, k.created AS created, k.license AS license, k.revisions AS revisions,
+                   k.weights AS weights ORDER BY k.created""")
+        issues = s.rows("""
+            MATCH (:Number {slug: $slug})-[:OF]->(t:Table)<-[m:MENTIONS]-(i:Issue)
+            RETURN i.number AS number, i.title AS title, i.state AS state, i.created AS created, i.url AS url,
+                   i.reproduce AS reproduce, i.comments AS comments, m.how AS how ORDER BY i.created""", slug=slug)
+        notes = s.rows("""
+            MATCH (note:Note)-[:ABOUT]->(x) WHERE (x:Number AND x.slug = $slug)
+               OR (x:Table AND EXISTS { (:Number {slug: $slug})-[:OF]->(x) })
+            RETURN DISTINCT properties(note) AS note""", slug=slug)
+        rebuild = s.one("""
+            MATCH (r:Rebuild)-[:REBUILDS]->(:Number {slug: $slug})
+            OPTIONAL MATCH (r)-[:USED]->(x)
+            RETURN properties(r) AS rebuild, collect(coalesce(x.id, x.short)) AS used""", slug=slug)
+        repo = s.one("OPTIONAL MATCH (r:Repo) RETURN r.url AS url")
+    if rebuild.get("rebuild"):
+        rebuild["rebuild"]["seeds"] = json.loads(rebuild["rebuild"]["seeds"])
+    return {**n, "values": values, "drafts": drafts, "appears": appears, "checks": [c["check"] for c in checks],
+            "claims": claims, "window": window, "commits": commits, "revisions": revisions, "checkpoints": checkpoints,
+            "issues": issues, "notes": [x["note"] for x in notes], "rebuild": rebuild or None, "repo": repo.get("url"),
+            "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/timeline")
+def timeline(arxiv: str):
+    with Store(arxiv) as s:
+        ev = s.rows("""
+            MATCH (v:Version) RETURN 'paper' AS kind, v.date AS date, 'Paper ' + v.name + ' on arXiv' AS title,
+                v.name AS ref, null AS url, toString(v.tables) + ' printed tables' AS detail
+            UNION ALL
+            MATCH (c:Commit) RETURN 'code' AS kind, c.date AS date, c.message AS title, c.short AS ref, null AS url,
+                c.author + ' · ' + toString(c.files_touched) + ' files' AS detail
+            UNION ALL
+            MATCH (k:Checkpoint) RETURN 'checkpoint' AS kind, k.created AS date, k.id + ' published' AS title,
+                k.id AS ref, null AS url, toString(k.revisions) + ' revisions' AS detail
+            UNION ALL
+            MATCH (i:Issue) WHERE i.reproduce OR EXISTS { (i)-[:MENTIONS]->(:Table) }
+            RETURN 'issue' AS kind, i.created AS date, '#' + toString(i.number) + ' ' + i.title AS title,
+                '#' + toString(i.number) AS ref, i.url AS url,
+                CASE WHEN i.reproduce THEN 'About reproducing results · ' ELSE '' END + i.state AS detail
+            UNION ALL
+            MATCH (r:Rebuild)-[:REBUILDS]->(n:Number)
+            RETURN 'rebuild' AS kind, r.date AS date, 'Rebuilt: ' + n.row + ', ' + n.column AS title,
+                r.id AS ref, null AS url, r.machine AS detail""")
+        repo = s.one("OPTIONAL MATCH (r:Repo) RETURN r.url AS url")
+        versions = s.rows("MATCH (v:Version) RETURN v.name AS name, v.date AS date ORDER BY v.n")
+    url = repo.get("url")
+    for e in ev:
+        if e["kind"] == "code" and url:
+            e["url"] = f"{url}/commit/{e['ref']}"
+        if e["kind"] == "checkpoint":
+            e["url"] = f"https://huggingface.co/{e['ref']}"
+        if e["kind"] == "paper":
+            e["url"] = f"https://arxiv.org/abs/{arxiv}{e['ref']}"
+    ev.sort(key=lambda e: e["date"] or "")
+    return {"events": ev, "versions": versions, "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/checks")
+def checks(arxiv: str):
+    with Store(arxiv) as s:
+        rows = s.rows("""
+            MATCH (c:Check)
+            OPTIONAL MATCH (c)-[:FLAGS]->(n:Number)-[:OF]->(t:Table)
+            WITH c, collect(DISTINCT {slug: n.slug, row: n.row, column: n.column, table: t.number}) AS numbers
+            OPTIONAL MATCH (c)-[:FLAGS]->(cl:Claim)
+            RETURN properties(c) AS check, [x IN numbers WHERE x.slug IS NOT NULL] AS numbers,
+                   collect(cl.phrase) AS claims""")
+    order = {"fail": 0, "warn": 1, "info": 2}
+    rows.sort(key=lambda r: (order.get(r["check"]["severity"], 3), r["check"]["kind"]))
+    return {"checks": rows, "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/graph")
+def graph(arxiv: str, slug: str):
+    """The neighbourhood of one number, for the graph view: one hop, and one more through its table."""
+    with Store(arxiv) as s:
+        near = s.rows("""
+            MATCH (n:Number {slug: $slug})-[r]-(x)
+            RETURN DISTINCT labels(x)[0] AS label, coalesce(x.key, x.name, x.id, x.sha) AS id,
+                   coalesce(x.title, x.caption, x.name, x.id) AS name, type(r) AS rel""", slug=slug)
+        via = s.rows("""
+            MATCH (:Number {slug: $slug})-[:OF]->(t:Table)-[r]-(x) WHERE NOT x:Number AND NOT x:Version
+            RETURN DISTINCT labels(x)[0] AS label, coalesce(x.id, x.key, x.name, toString(x.number)) AS id,
+                   coalesce(x.phrase, x.title, x.name, x.id) AS name, type(r) AS rel LIMIT 14""", slug=slug)
+    return {"near": near, "via_table": via, "cypher": s.cypher}
+
+
+class Question(BaseModel):
+    question: str
+
+
+@app.post("/api/papers/{arxiv}/ask")
+def ask_paper(arxiv: str, body: Question):
+    """Claude answers from the store with read-only Cypher; the queries it ran come back too."""
+    from .ask import ask
+    q = body.question.strip()
+    if not q:
+        raise HTTPException(400, "Type a question first.")
+    path = _path(arxiv)
+    return ask(path, _lock(path), q[:2000])
+
+
+# ------------------------------------------------------------------ jobs
+
+class AddPaper(BaseModel):
+    arxiv: str
+    force: bool = False
+
+
+JOBS: dict[str, dict] = {}
+
+
+@app.post("/api/papers")
+def add_paper(body: AddPaper):
+    try:
+        arxiv = parse_id(body.arxiv)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    for j in JOBS.values():
+        if j["arxiv"] == arxiv and j["status"] == "running":
+            return j
+    job = {"id": uuid.uuid4().hex[:12], "arxiv": arxiv, "status": "running", "started": time.time(),
+           "stages": [{"key": k, "label": label, "status": "waiting", "detail": ""} for k, label in STAGES]}
+    JOBS[job["id"]] = job
+    if (STORE / f"{arxiv}.rl").exists() and not body.force:
+        for st in job["stages"]:
+            st["status"], st["detail"] = "done", "already in the library"
+        job["status"] = "done"
+        return job
+
+    def progress(stage: str, status: str, detail: str):
+        for st in job["stages"]:
+            if st["key"] == stage:
+                st["status"], st["detail"] = status, detail
+
+    def work():
+        try:
+            job["result"] = ingest(arxiv, progress)
+            job["status"] = "done"
+        except Exception as e:  # report it on the page rather than in a log nobody reads
+            job["status"], job["error"] = "failed", f"{type(e).__name__}: {e}"
+            for st in job["stages"]:
+                if st["status"] == "running":
+                    st["status"] = "failed"
+
+    threading.Thread(target=work, daemon=True).start()
+    return job
+
+
+@app.get("/api/jobs/{job_id}")
+def job(job_id: str):
+    if job_id not in JOBS:
+        raise HTTPException(404, "No such job")
+    return JOBS[job_id]
+
+
+# ------------------------------------------------------------------ the site
+
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def site(path: str):
+        f = DIST / path
+        return FileResponse(f if path and f.is_file() else DIST / "index.html")
