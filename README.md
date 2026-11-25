@@ -1,6 +1,5 @@
 <!-- README open items (clear each line when done, delete the block when empty):
 - Project: Provenome, every number in an ML paper with its history (chosen 24 Nov 2026). Fill the [brackets] as it is built
-- Logo: make from the product's mark and wordmark; assets/readme/[name]-logo.png and [name]-logo-reversed.png
 - Tagline and description: write once the project is chosen
 - Badges: four to six facts the body restates (Relate mode, Relate version, tests passing, store size, one constraint)
 - Hero GIF: record the graph answering a real question, 8 to 20 seconds; assets/readme/hero.gif
@@ -10,13 +9,10 @@
 - GitHub topics: relate and relate-neo4j-hackathon are set; add domain topics once chosen
 -->
 <p align="center">
-  <!-- Logo goes here once made:
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/[name]-logo-reversed.png">
-    <img src="assets/readme/[name]-logo.png" width="440" alt="[Name], [one-line role]">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/provenome-logo-reversed.png">
+    <img src="assets/readme/provenome-logo.png" width="480" alt="Provenome, the history behind every number in a machine-learning paper">
   </picture>
-  -->
-  <b>Provenome</b>
 </p>
 
 <p align="center"><i>[tagline: four to twelve words, lower case, no full stop]</i></p>
