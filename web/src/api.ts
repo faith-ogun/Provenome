@@ -87,8 +87,11 @@ export const venue = (comments: string | null | undefined) => {
   return m ? m[0].replace(/^(Published|Accepted) (at|to|in) /i, '') : '';
 };
 /** A short name for a paper: its method, else the part of the title before a colon, else the first words. */
-export const shortName = (p: { method?: string | null; title: string }) =>
-  p.method ?? (p.title.includes(':') ? p.title.split(':')[0] : p.title.split(' ').slice(0, 4).join(' '));
+export const shortName = (p: { method?: string | null; title: string }) => {
+  const head = p.title.includes(':') ? p.title.split(':')[0] : p.title.split(' ').slice(0, 4).join(' ');
+  // A method name is the better label only when it is a distinctive coined word, like "DHVT" or "HyenaDNA".
+  return p.method && (/[A-Z].*[A-Z]/.test(p.method) || head === p.method) ? p.method : head;
+};
 /** A draft value that disagrees with what was printed in the same version. */
 export const draftDiffers = (n: { values: CellValue[]; drafts: CellValue[] }) =>
   n.drafts.some((d) => { const p = n.values.find((v) => v.version === d.version); return d.value != null && p?.value != null && Math.abs(p.value - d.value) > 0.05; });
