@@ -1,0 +1,71 @@
+{
+  "about": "Reviewer material for HyenaDNA (arXiv 2306.15794) that the pipeline cannot find by itself: two laptop rebuilds and notes checked by hand against the code. Every entry names its source. See research/06 HyenaDNA - verified.md.",
+  "rebuilds": [
+    {
+      "id": "rebuild-coding",
+      "number": {"table": "4.1", "row": "Coding vs Intergenomic", "column": "HyenaDNA"},
+      "final": 90.46, "sd_final": 0.06, "best": 90.72, "sd_best": 0.11, "epochs": 10,
+      "machine": "Apple M4, 16 GB, PyTorch 2.10 on MPS", "date": "2026-11-24", "by": "Provenome laptop rebuild",
+      "source": "research/06 section 6; runs/coding_seed*.jsonl",
+      "settings": "repository defaults (the paper published none): lr 6e-4, batch 128, weight decay 0.1, cosine schedule, 10 of the config's 100 epochs; data revision 85458172ca; 25,000 test sequences",
+      "checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen", "commit": "d553021",
+      "seeds": [
+        {"seed": "2222", "minutes": 15.8, "acc": [89.82, 89.89, 90.48, 90.30, 90.38, 90.85, 90.34, 90.46, 90.45, 90.46]},
+        {"seed": "1", "minutes": 15.4, "acc": [88.92, 89.48, 88.98, 90.06, 90.28, 88.88, 90.64, 90.44, 90.48, 90.51]},
+        {"seed": "2", "minutes": 14.6, "acc": [88.77, 89.99, 90.45, 90.18, 90.68, 90.56, 90.48, 90.63, 90.34, 90.40]}
+      ]
+    },
+    {
+      "id": "rebuild-cohn",
+      "number": {"table": "4.1", "row": "Human Enhancers Cohn", "column": "HyenaDNA"},
+      "final": 68.67, "sd_final": 0.22, "best": 72.55, "sd_best": 0.22, "epochs": 10,
+      "machine": "Apple M4, 16 GB, PyTorch 2.10 on MPS", "date": "2026-11-24", "by": "Provenome laptop rebuild",
+      "source": "research/06 section 6; runs/cohn_seed*.jsonl",
+      "settings": "repository defaults (the paper published none): lr 6e-4, batch 128, weight decay 0.1, cosine schedule, max length 500, 10 epochs; data revision 49ef8d0d80; 6,948 test sequences",
+      "checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen", "commit": "d553021",
+      "seeds": [
+        {"seed": "2222", "minutes": 19.8, "acc": [72.19, 72.41, 70.51, 70.91, 68.34, 71.16, 69.59, 69.39, 69.33, 68.45]},
+        {"seed": "1", "minutes": 14.4, "acc": [71.37, 70.15, 72.44, 71.27, 71.36, 71.98, 70.15, 70.28, 70.78, 68.90]},
+        {"seed": "2", "minutes": 38.9, "acc": [70.83, 69.42, 72.81, 72.74, 72.25, 71.04, 69.85, 71.07, 69.26, 68.65]}
+      ]
+    }
+  ],
+  "notes": [
+    {"id": "note-val-is-test", "title": "Validation is the test set",
+     "text": "Both benchmark loaders turn the 'val' split into 'test'; there is no separate validation data.",
+     "source": "hyena-dna d553021: src/dataloaders/datasets/genomic_bench_dataset.py line 161; nucleotide_transformer_dataset.py line 59",
+     "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.1"}, {"table": "4.2"}]},
+    {"id": "note-epoch-on-test", "title": "The kept epoch is chosen on the test set",
+     "text": "The checkpoint callback keeps the epoch with the best 'val' score, which is the test score. In the Cohn rebuild this choice is worth 3.9 points, ten times the 0.4 change between v1 and v2.",
+     "source": "configs/pipeline/genomic_benchmark.yaml line 12; configs/pipeline/nucleotide_transformer.yaml line 18; research/06 section 6",
+     "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.1"}, {"table": "4.2"}]},
+    {"id": "note-mcc-per-batch", "title": "MCC is averaged over batches",
+     "text": "MCC is worked out on each batch of 128 and then averaged, so the order of the test file changes the score. The shuffle that fixes this was added on 11 Aug 2023.",
+     "source": "src/tasks/metrics.py line 86; train.py line 342; commit 0a3d1c9",
+     "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.2"}, {"commit": "0a3d1c9"}]},
+    {"id": "note-docker-only", "title": "The settings for Table 4.2 exist only inside a Docker image",
+     "text": "v1 printed exact per-task settings; v2 replaced them with ranges and a pointer to the repository, which keeps them only in hyenadna/hyena-dna-nt6. Issue #59 asked for them outside Docker and has no reply.",
+     "source": "README lines 122 to 130; issues #38 and #59; v1 Table A.3 against v2 Table A.5",
+     "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.2"}, {"issue": 38}, {"issue": 59}]},
+    {"id": "note-no-settings-41", "title": "The settings for Table 4.1 were never published",
+     "text": "Both versions give only ranges. Asked for the settings behind each number, the maintainer said they did not have them to hand.",
+     "source": "issue #37 (20 Dec 2023)", "author": "Reviewer, checked by hand", "verified": true,
+     "about": [{"table": "4.1"}, {"issue": 37}]},
+    {"id": "note-own-splits", "title": "Different test data from the baselines",
+     "text": "For 17 of the 18 Nucleotide Transformer tasks, HyenaDNA used its own 90:10 split; the baseline numbers come from the Nucleotide Transformer paper's own splits.",
+     "source": "both versions, appendix A.2 (Preprocessing)", "author": "Reviewer, checked by hand", "verified": true,
+     "about": [{"table": "4.2"}]},
+    {"id": "note-43-minutes", "title": "Four changes in 43 minutes on 11 Aug 2023",
+     "text": "The MCC shuffle fix, backbone loading by default, the width change from 128 to 256, and the new width-256 checkpoint all landed between 21:43 and 22:26 UTC. Each is a candidate explanation for the moved numbers, not a proven cause.",
+     "source": "git log; Hugging Face createdAt for LongSafari/hyenadna-tiny-1k-seqlen-d256", "author": "Reviewer, checked by hand", "verified": true,
+     "about": [{"commit": "0a3d1c9"}, {"commit": "7a65a1e"}, {"commit": "2cd788b"}, {"checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen-d256"}]},
+    {"id": "note-checkpoint-unchanged", "title": "The checkpoint predates v1 and has never changed",
+     "text": "weights.ckpt has the same SHA-256 at every Hugging Face revision from 22 Jun 2023 onwards. Its saved training state records a pretraining run from 23 March 2023.",
+     "source": "Hugging Face API, LongSafari/hyenadna-tiny-1k-seqlen", "author": "Reviewer, checked by hand", "verified": true,
+     "about": [{"checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen"}]},
+    {"id": "note-cluster-path", "title": "The config points at a file on a researcher's cluster",
+     "text": "The GenomicBenchmarks config loads a checkpoint from a cluster path dated 14 April 2023, not the public one. Which checkpoint produced Table 4.1 is not recorded.",
+     "source": "configs/experiment/hg38/genomic_benchmark.yaml line 91", "author": "Reviewer, checked by hand", "verified": true,
+     "about": [{"table": "4.1"}]}
+  ]
+}
