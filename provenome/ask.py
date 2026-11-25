@@ -2,14 +2,20 @@
 
 Claude answers by running Cypher on the paper's Relate store through two read-only tools,
 the store's schema and a query, and every query it runs is returned with the answer. The
-store is opened read-only, so the agent cannot change it. Needs Anthropic credentials
-(ANTHROPIC_API_KEY or an `ant auth login` profile); everything else in Provenome works
-without them.
+store is opened read-only, so the agent cannot change it.
+
+Two ways to reach Claude, chosen automatically:
+- Google Cloud (Vertex AI): set PROVENOME_GCP_PROJECT (in the environment or in .env at the
+  repository root). Uses the Google sign-in already on the machine
+  (`gcloud auth application-default login`), so no API key is needed.
+- The Anthropic API: an ANTHROPIC_API_KEY or an `ant auth login` profile.
+Everything else in Provenome works with neither.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -19,10 +25,9 @@ from anthropic import beta_tool
 
 MODEL = "claude-opus-5-5"
 MAX_ROWS = 60
+ROOT = Path(__file__).resolve().parent.parent
 
-SYSTEM = """You answer questions about one machine-learning paper using its Provenome graph, a Relate (Cypher) store.
-
-The graph: (Paper), (Version {name, n, date}), (Table {key, number, caption, lower_is_better}),
+SCHEMA = """The graph: (Paper), (Version {name, n, date}), (Table {key, number, caption, lower_is_better}),
 (Number {id, slug, row, column, ours, first, last, changed, has_draft}), (Claim {phrase, text, version, kind, n, m}),
 (Check {kind, severity, version, title, detail}), (Repo {url}), (Commit {sha, short, date, message, author}), (File {path}),
 (Issue {number, title, state, created, reproduce, url}), (Checkpoint {id, created, revisions}), (Revision {date, title}),
@@ -33,7 +38,12 @@ Relationships: (Version)-[:OF]->(Paper), (Table)-[:IN {number, caption, file}]->
 (Repo)-[:CODE_FOR]->(Paper), (Commit)-[:IN]->(Repo), (Commit)-[:TOUCHES]->(File), (Issue)-[:IN]->(Repo),
 (Issue)-[:MENTIONS]->(Table), (Checkpoint)-[:LINKED_FROM]->(Repo), (Checkpoint)-[:REVISION]->(Revision),
 (Rebuild)-[:REBUILDS]->(Number), (Rebuild)-[:USED]->(Checkpoint|Commit), (Note)-[:ABOUT]->(anything).
-Dates are ISO 8601 strings, so "between two versions" is a string comparison on date.
+Table numbers are on the IN relationship (i.number), per version. Dates are ISO 8601 strings, so
+"between two versions" is a string comparison on date."""
+
+SYSTEM = f"""You answer questions about one machine-learning paper using its Provenome graph, a Relate (Cypher) store.
+
+{SCHEMA}
 
 How to answer:
 - Look things up with run_cypher before answering. Call get_schema first if a query fails on a name.
@@ -42,6 +52,39 @@ How to answer:
   Say "the authors do not say why" unless a Note or the paper itself gives a reason.
 - Give numbers with their version ("87.6 in v1, 91.3 in v2") and table ("Table 4.1").
 - Write plain British English, no em dashes, a short paragraph or a few bullet points."""
+
+
+def load_env() -> None:
+    """Read KEY=VALUE lines from .env at the repository root, without overriding the environment."""
+    f = ROOT / ".env"
+    if not f.exists():
+        return
+    for line in f.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def client() -> tuple[anthropic.Anthropic | anthropic.AnthropicVertex, dict, str]:
+    """The Claude client, the extra request options that route supports, and a name for the route."""
+    load_env()
+    project = os.environ.get("PROVENOME_GCP_PROJECT")
+    if project:
+        region = os.environ.get("PROVENOME_GCP_REGION", "global")
+        return anthropic.AnthropicVertex(project_id=project, region=region), {}, f"Google Cloud ({project})"
+    # The Anthropic API: refusals are retried on a fallback model by the server.
+    return anthropic.Anthropic(), {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}, "Anthropic API"
+
+
+def connected() -> dict:
+    """Whether a route to Claude is configured (not whether it works). For the UI."""
+    load_env()
+    if os.environ.get("PROVENOME_GCP_PROJECT"):
+        return {"route": "gcp", "project": os.environ["PROVENOME_GCP_PROJECT"]}
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return {"route": "anthropic"}
+    return {"route": None}
 
 
 class _Session:
@@ -74,49 +117,72 @@ def _plain(v):
     return v
 
 
-def ask(path: Path, lock: threading.Lock, question: str) -> dict:
-    """Returns {"answer", "queries"} or {"error"} when Claude cannot be reached."""
-    s = _Session(path, lock)
+def _explain(e: Exception, route: str) -> str:
+    if isinstance(e, anthropic.AuthenticationError):
+        return f"{route} rejected the credentials."
+    if isinstance(e, anthropic.PermissionDeniedError) or isinstance(e, anthropic.NotFoundError):
+        if route.startswith("Google Cloud"):
+            return ("Claude is not switched on for this Google Cloud project yet. In the Google Cloud console, open "
+                    "Vertex AI, then Model Garden, find Claude Opus 5.5, and click Enable.")
+        return f"{route} refused the request: {getattr(e, 'message', e)}"
+    if isinstance(e, anthropic.RateLimitError):
+        return f"{route} is rate-limiting requests. Try again in a minute."
+    if isinstance(e, anthropic.APIConnectionError):
+        return f"Could not reach {route}."
+    if isinstance(e, anthropic.APIStatusError):
+        return f"{route} returned {e.status_code}: {e.message}"
+    return f"No route to Claude is set up. Set PROVENOME_GCP_PROJECT (Google Cloud) or ANTHROPIC_API_KEY. ({type(e).__name__}: {e})"
 
-    @beta_tool
-    def run_cypher(query: str) -> str:
-        """Run one read-only Cypher query on the paper's Relate store and get the rows back as JSON.
 
-        Args:
-            query: A Cypher query. Writes are refused because the store is opened read-only.
-        """
-        return s.run(query)
+def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "") -> dict:
+    """Claude's answer. With a store path it may query the store; without one it answers from what it already knows.
 
-    @beta_tool
-    def get_schema() -> str:
-        """List the node labels, relationship types and property names actually present in this store."""
-        return s.run("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
-                     "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k "
-                     "RETURN type(r) AS label, collect(DISTINCT k) AS properties")
-
+    Returns {"answer", "queries", "model", "route"} or {"error", ...}.
+    """
+    s = _Session(path, lock or threading.Lock()) if path else None
     try:
-        client = anthropic.Anthropic()
-        runner = client.beta.messages.tool_runner(
-            model=MODEL,
-            max_tokens=16000,
-            max_iterations=12,
-            system=SYSTEM,
-            tools=[run_cypher, get_schema],
-            output_config={"effort": "medium"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            messages=[{"role": "user", "content": question}],
-        )
-        final = runner.until_done()
-    except anthropic.AuthenticationError:
-        return {"error": "Anthropic rejected the credentials. Check ANTHROPIC_API_KEY.", "queries": s.queries}
-    except anthropic.APIConnectionError:
-        return {"error": "Could not reach the Anthropic API.", "queries": s.queries}
-    except anthropic.APIStatusError as e:
-        return {"error": f"The Anthropic API returned {e.status_code}: {e.message}", "queries": s.queries}
-    except TypeError as e:  # the SDK raises this when no credentials can be found at all
-        return {"error": f"No Anthropic credentials found. Set ANTHROPIC_API_KEY to ask in your own words. ({e})", "queries": []}
+        c, extra, route = client()
+    except Exception as e:  # a missing Google sign-in raises here
+        return {"error": _explain(e, "Claude"), "queries": []}
+    try:
+        if s is None:
+            final = c.beta.messages.create(
+                model=MODEL, max_tokens=16000, output_config={"effort": "medium"},
+                system="You answer questions about machine-learning papers from what you know. If you do not know, say so. "
+                       "Write plain British English." + system_extra,
+                messages=[{"role": "user", "content": question}], **extra,
+            )
+        else:
+            @beta_tool
+            def run_cypher(query: str) -> str:
+                """Run one read-only Cypher query on the paper's Relate store and get the rows back as JSON.
+
+                Args:
+                    query: A Cypher query. Writes are refused because the store is opened read-only.
+                """
+                return s.run(query)
+
+            @beta_tool
+            def get_schema() -> str:
+                """List the node labels, relationship types and property names actually present in this store."""
+                return s.run("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
+                             "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k "
+                             "RETURN type(r) AS label, collect(DISTINCT k) AS properties")
+
+            runner = c.beta.messages.tool_runner(
+                model=MODEL, max_tokens=16000, max_iterations=14, system=SYSTEM + system_extra,
+                tools=[run_cypher, get_schema], output_config={"effort": "medium"},
+                messages=[{"role": "user", "content": question}], **extra,
+            )
+            final = runner.until_done()
+    except Exception as e:  # turned into a message the page can show
+        return {"error": _explain(e, route), "queries": s.queries if s else [], "route": route}
     if final.stop_reason == "refusal":
-        return {"error": "Claude declined to answer this question.", "queries": s.queries}
+        return {"error": "Claude declined to answer this question.", "queries": s.queries if s else [], "route": route}
     text = "\n".join(b.text for b in final.content if b.type == "text").strip()
-    return {"answer": text, "queries": s.queries, "model": final.model}
+    return {"answer": text, "queries": s.queries if s else [], "model": final.model, "route": route,
+            "usage": {"input": final.usage.input_tokens, "output": final.usage.output_tokens}}
+
+
+def ask(path: Path, lock: threading.Lock, question: str) -> dict:
+    return answer(question, path, lock)

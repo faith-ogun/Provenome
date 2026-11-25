@@ -320,6 +320,13 @@ class Question(BaseModel):
     question: str
 
 
+@app.get("/api/claude")
+def claude_route():
+    """Whether Ask has a route to Claude configured: Google Cloud, the Anthropic API, or none."""
+    from .ask import connected
+    return connected()
+
+
 @app.post("/api/papers/{arxiv}/ask")
 def ask_paper(arxiv: str, body: Question):
     """Claude answers from the store with read-only Cypher; the queries it ran come back too."""

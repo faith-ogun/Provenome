@@ -1,0 +1,437 @@
+{
+  "about": "Questions about the papers in store/. Each answer comes from the Cypher query kept with it; rebuild with: python -m provenome.evaluate build",
+  "questions": [
+    {
+      "id": "2210.05958:changed-count",
+      "paper": "2210.05958",
+      "kind": "changed-count",
+      "question": "In DHVT (arXiv 2210.05958), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "answer": 33,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2210.05958:changed-cell",
+      "paper": "2210.05958",
+      "kind": "changed-cell",
+      "question": "In DHVT (arXiv 2210.05958), what value did Table 2 report for the row \u201cCNN / DenseNet-BC (k = 40) / 1\u201d, column \u201cGFLOPs\u201d, in v1, and what value in v2?",
+      "answer": [
+        0.6,
+        9.3
+      ],
+      "type": "numbers",
+      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2210.05958:commits-between",
+      "paper": "2210.05958",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of DHVT (arXiv 2210.05958) (https://github.com/ArieSeirack/DHVT) between the posting of arXiv v1 and v2?",
+      "answer": 11,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2210.05958:first-commit-after",
+      "paper": "2210.05958",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/ArieSeirack/DHVT after arXiv v1 of DHVT (arXiv 2210.05958) was posted?",
+      "answer": "fcf231c",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2303.11366:changed-count",
+      "paper": "2303.11366",
+      "kind": "changed-count",
+      "question": "In Reflexion (arXiv 2303.11366), how many numbers printed in the paper's tables have a different value in v4 than in v1?",
+      "answer": 0,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v4"
+      }
+    },
+    {
+      "id": "2306.15794:changed-count",
+      "paper": "2306.15794",
+      "kind": "changed-count",
+      "question": "In HyenaDNA (arXiv 2306.15794), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "answer": 70,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2306.15794:changed-cell",
+      "paper": "2306.15794",
+      "kind": "changed-cell",
+      "question": "In HyenaDNA (arXiv 2306.15794), what value did Table 4.1 report for the row \u201cCoding vs Intergenomic\u201d, column \u201cHyenaDNA\u201d, in v1, and what value in v2?",
+      "answer": [
+        87.6,
+        91.3
+      ],
+      "type": "numbers",
+      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2306.15794:hidden-draft",
+      "paper": "2306.15794",
+      "kind": "hidden-draft",
+      "question": "The v2 LaTeX source of HyenaDNA (arXiv 2306.15794) keeps a commented-out copy of Table 4.1. What value does that hidden draft give for the row \u201cCoding vs Intergenomic\u201d, column \u201cHyenaDNA\u201d, where the printed table says 91.3?",
+      "answer": 91.1,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version), (n)-[p:VALUE_IN]->(v), (n)-[:OF]->(t:Table)-[i:IN]->(v) WHERE abs(d.value - p.value) > 0.05 AND i.number IS NOT NULL WITH n, d, p, v, i, NOT EXISTS { MATCH (n)-[x:VALUE_IN]->() WHERE abs(x.value - d.value) < 0.05 } AS novel RETURN v.name AS ver, v.n AS vn, i.number AS t, n.row AS row, n.column AS col, d.value AS dv, p.value AS pv, novel ORDER BY novel DESC, vn, t LIMIT 1",
+      "params": {}
+    },
+    {
+      "id": "2306.15794:commits-between",
+      "paper": "2306.15794",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of HyenaDNA (arXiv 2306.15794) (https://github.com/HazyResearch/hyena-dna) between the posting of arXiv v1 and v2?",
+      "answer": 38,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2306.15794:first-commit-after",
+      "paper": "2306.15794",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/HazyResearch/hyena-dna after arXiv v1 of HyenaDNA (arXiv 2306.15794) was posted?",
+      "answer": "80b682a",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2306.15794:checkpoint-date",
+      "paper": "2306.15794",
+      "kind": "checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint LongSafari/hyenadna-tiny-1k-seqlen, linked from the code of HyenaDNA (arXiv 2306.15794), first published?",
+      "answer": "2023-06-22",
+      "type": "date",
+      "cypher": "MATCH (k:Checkpoint {kind: 'model'}) RETURN k.id AS id, k.created AS created ORDER BY k.created",
+      "params": {}
+    },
+    {
+      "id": "2306.15794:claim-check",
+      "paper": "2306.15794",
+      "kind": "claim-check",
+      "question": "The v1 abstract of HyenaDNA (arXiv 2306.15794) claims \u201call 8 datasets\u201d. In that version's Table 4.1, on how many rows is the paper's own method actually the best?",
+      "answer": 7,
+      "type": "number",
+      "cypher": "MATCH (c:Check {kind: 'claim', severity: 'fail'})-[:FLAGS]->(cl:Claim)-[:CITES]->(t:Table)-[i:IN]->(v:Version) WHERE v.name = cl.version RETURN cl.version AS v, cl.phrase AS phrase, i.number AS t, c.detail AS detail LIMIT 1",
+      "params": {}
+    },
+    {
+      "id": "2306.15794:rebuild",
+      "paper": "2306.15794",
+      "kind": "rebuild",
+      "question": "HyenaDNA (arXiv 2306.15794) was rebuilt on a laptop from public parts. What test accuracy did the rebuild reach for \u201cCoding vs Intergenomic\u201d (HyenaDNA) after the last epoch, as a mean over seeds?",
+      "answer": 90.46,
+      "type": "number",
+      "cypher": "MATCH (r:Rebuild)-[:REBUILDS]->(n:Number) RETURN n.row AS row, n.column AS col, r.final AS final LIMIT 1",
+      "params": {}
+    },
+    {
+      "id": "2310.06770:changed-count",
+      "paper": "2310.06770",
+      "kind": "changed-count",
+      "question": "In SWE-bench (arXiv 2310.06770), how many numbers printed in the paper's tables have a different value in v3 than in v1?",
+      "answer": 56,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v3"
+      }
+    },
+    {
+      "id": "2310.06770:changed-cell",
+      "paper": "2310.06770",
+      "kind": "changed-cell",
+      "question": "In SWE-bench (arXiv 2310.06770), what value did Table 14 report for the row \u201cChatGPT-3.5 / \"Oracle\"-collapsed\u201d, column \u201cGenerations\u201d, in v1, and what value in v3?",
+      "answer": [
+        2286.0,
+        1811.0
+      ],
+      "type": "numbers",
+      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
+      "params": {
+        "a": "v1",
+        "b": "v3"
+      }
+    },
+    {
+      "id": "2311.12570:changed-count",
+      "paper": "2311.12570",
+      "kind": "changed-count",
+      "question": "In BEND (arXiv 2311.12570), how many numbers printed in the paper's tables have a different value in v4 than in v1?",
+      "answer": 140,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v4"
+      }
+    },
+    {
+      "id": "2311.12570:changed-cell",
+      "paper": "2311.12570",
+      "kind": "changed-cell",
+      "question": "In BEND (arXiv 2311.12570), what value did Table 1 report for the row \u201cNoncoding variant effects (expression) / Sequence-wise Binary\u201d, column \u201c# Samples\u201d, in v1, and what value in v4?",
+      "answer": [
+        106221.0,
+        105263.0
+      ],
+      "type": "numbers",
+      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
+      "params": {
+        "a": "v1",
+        "b": "v4"
+      }
+    },
+    {
+      "id": "2311.12570:commits-between",
+      "paper": "2311.12570",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of BEND (arXiv 2311.12570) (https://github.com/frederikkemarin/BEND) between the posting of arXiv v1 and v4?",
+      "answer": 19,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v4"
+      }
+    },
+    {
+      "id": "2311.12570:first-commit-after",
+      "paper": "2311.12570",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/frederikkemarin/BEND after arXiv v1 of BEND (arXiv 2311.12570) was posted?",
+      "answer": "c3a8ba7",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2312.00752:changed-count",
+      "paper": "2312.00752",
+      "kind": "changed-count",
+      "question": "In Mamba (arXiv 2312.00752), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "answer": 0,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2312.00752:commits-between",
+      "paper": "2312.00752",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of Mamba (arXiv 2312.00752) (https://github.com/state-spaces/mamba) between the posting of arXiv v1 and v2?",
+      "answer": 64,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2312.00752:first-commit-after",
+      "paper": "2312.00752",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/state-spaces/mamba after arXiv v1 of Mamba (arXiv 2312.00752) was posted?",
+      "answer": "90bbb62",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2403.03234:changed-count",
+      "paper": "2403.03234",
+      "kind": "changed-count",
+      "question": "In Caduceus (arXiv 2403.03234), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "answer": 0,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2403.03234:commits-between",
+      "paper": "2403.03234",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of Caduceus (arXiv 2403.03234) (https://github.com/kuleshov-group/caduceus) between the posting of arXiv v1 and v2?",
+      "answer": 12,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2403.03234:first-commit-after",
+      "paper": "2403.03234",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/kuleshov-group/caduceus after arXiv v1 of Caduceus (arXiv 2403.03234) was posted?",
+      "answer": "e1569bb",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2403.03234:checkpoint-date",
+      "paper": "2403.03234",
+      "kind": "checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16, linked from the code of Caduceus (arXiv 2403.03234), first published?",
+      "answer": "2024-02-26",
+      "type": "date",
+      "cypher": "MATCH (k:Checkpoint {kind: 'model'}) RETURN k.id AS id, k.created AS created ORDER BY k.created",
+      "params": {}
+    },
+    {
+      "id": "2407.04491:changed-count",
+      "paper": "2407.04491",
+      "kind": "changed-count",
+      "question": "In RealMLP (arXiv 2407.04491), how many numbers printed in the paper's tables have a different value in v3 than in v1?",
+      "answer": 899,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v3"
+      }
+    },
+    {
+      "id": "2407.04491:changed-cell",
+      "paper": "2407.04491",
+      "kind": "changed-cell",
+      "question": "In RealMLP (arXiv 2407.04491), what value did Table D.7 report for the row \u201cbrazilian_houses\u201d, column \u201cRealMLP-TD\u201d, in v1, and what value in v3?",
+      "answer": [
+        0.515,
+        1.076
+      ],
+      "type": "numbers",
+      "cypher": "MATCH (n:Number)-[:OF]->(t:Table)-[i:IN]->(:Version {name: $b}), (n)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b2:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b2.value) > 0.0001 AND i.number IS NOT NULL RETURN i.number AS t, n.row AS row, n.column AS col, a.value AS va, b2.value AS vb, n.ours AS ours, abs(b2.value - a.value) AS delta ORDER BY ours DESC, delta DESC, t LIMIT 1",
+      "params": {
+        "a": "v1",
+        "b": "v3"
+      }
+    },
+    {
+      "id": "2407.04491:commits-between",
+      "paper": "2407.04491",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of RealMLP (arXiv 2407.04491) (https://github.com/dholzmueller/pytabkit) between the posting of arXiv v1 and v3?",
+      "answer": 48,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v3"
+      }
+    },
+    {
+      "id": "2407.04491:first-commit-after",
+      "paper": "2407.04491",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/dholzmueller/pytabkit after arXiv v1 of RealMLP (arXiv 2407.04491) was posted?",
+      "answer": "8b5baad",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2505.18495:changed-count",
+      "paper": "2505.18495",
+      "kind": "changed-count",
+      "question": "In Beyond Masked and Unmasked (arXiv 2505.18495), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "answer": 0,
+      "type": "number",
+      "cypher": "MATCH (n:Number)-[a:VALUE_IN]->(:Version {name: $a}), (n)-[b:VALUE_IN]->(:Version {name: $b}) WHERE abs(a.value - b.value) > 0.0001 RETURN count(n) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2505.18495:commits-between",
+      "paper": "2505.18495",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of Beyond Masked and Unmasked (arXiv 2505.18495) (https://github.com/chen-hao-chao/mdm-prime) between the posting of arXiv v1 and v2?",
+      "answer": 8,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v2"
+      }
+    },
+    {
+      "id": "2505.18495:first-commit-after",
+      "paper": "2505.18495",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/chen-hao-chao/mdm-prime after arXiv v1 of Beyond Masked and Unmasked (arXiv 2505.18495) was posted?",
+      "answer": "af430d3",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
+      "id": "2505.18495:checkpoint-date",
+      "paper": "2505.18495",
+      "kind": "checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint chen-hao-chao/mdm-prime, linked from the code of Beyond Masked and Unmasked (arXiv 2505.18495), first published?",
+      "answer": "2025-06-02",
+      "type": "date",
+      "cypher": "MATCH (k:Checkpoint {kind: 'model'}) RETURN k.id AS id, k.created AS created ORDER BY k.created",
+      "params": {}
+    }
+  ]
+}

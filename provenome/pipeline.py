@@ -51,9 +51,24 @@ def store_path(arxiv_id: str) -> Path:
 
 
 def method_name(title: str, abstract: str) -> str | None:
+    """The paper's own method: a short name before the title's colon, else the coined name the abstract repeats."""
     head = title.split(":")[0].strip()
-    if ":" in title and 0 < len(head.split()) <= 3:
+    # "HyenaDNA: ..." or "SWE-bench: ...": a single coined word before the colon is the method's name.
+    if ":" in title and len(head.split()) == 1:
         return head
+    # A name the abstract defines in brackets, such as "(DHVT)" or "(Prime)": the last one that is not a field term.
+    common = {"MLP", "MLPS", "FID", "CIFAR", "IMAGENET", "GPT", "BERT", "LLM", "NLP", "SOTA", "RL", "GAN", "VAE", "CNN", "RNN",
+              "GNN", "VIT", "AUC", "MCC", "SNP", "SNPS", "DNA", "RNA", "NLI", "QA", "ASR", "OOD", "SSL", "MAE", "MSE"}
+    defined = [w for w in re.findall(r"\(([A-Z][A-Za-z0-9\-]{1,})\)", abstract)
+               if not (w.endswith("s") and w[:-1].isupper()) and w.upper() not in common]
+    if defined:
+        return defined[-1]
+    # Else a coined name with capitals inside it, such as "MDM-Prime", used at least twice.
+    coined = re.findall(r"\b[A-Z][A-Za-z0-9]*(?:[A-Z][A-Za-z0-9]*|-[A-Z][A-Za-z0-9]*)+\b", abstract)
+    counts = {w: coined.count(w) for w in set(coined)
+              if len(w) >= 3 and w.upper() not in common and not (w.endswith("s") and w[:-1].isupper())}
+    if counts and max(counts.values()) >= 2:
+        return max(counts, key=lambda w: (counts[w], len(w)))
     m = re.search(r"\b(?:we\s+(?:propose|present|introduce|call\s+it)|called|named|dubbed)\s+(?:the\s+|a\s+|an\s+)?"
                   r"([A-Z][\w\-]*[A-Z0-9][\w\-]*)", abstract)
     return m.group(1) if m else None
