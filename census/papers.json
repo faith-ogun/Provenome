@@ -1,0 +1,653 @@
+{
+ "about": "The census's paper list: ICLR 2024's oral papers and the DNA language models, each with its arXiv id.",
+ "papers": [
+  {
+   "group": "dna",
+   "title": "HyenaDNA: Long-Range Genomic Sequence Modeling at Single Nucleotide Resolution",
+   "arxiv": "2306.15794",
+   "arxiv_title": "HyenaDNA: Long-Range Genomic Sequence Modeling at Single Nucleotide Resolution"
+  },
+  {
+   "group": "dna",
+   "title": "Caduceus: Bi-Directional Equivariant Long-Range DNA Sequence Modeling",
+   "arxiv": "2403.03234",
+   "arxiv_title": "Caduceus: Bi-Directional Equivariant Long-Range DNA Sequence Modeling"
+  },
+  {
+   "group": "dna",
+   "title": "BEND: Benchmarking DNA Language Models on Biologically Meaningful Tasks",
+   "arxiv": "2311.12570",
+   "arxiv_title": "BEND: Benchmarking DNA Language Models on biologically meaningful tasks"
+  },
+  {
+   "group": "dna",
+   "title": "DNABERT-2: Efficient Foundation Model and Benchmark For Multi-Species Genome",
+   "arxiv": "2306.15006",
+   "arxiv_title": "DNABERT-2: Efficient Foundation Model and Benchmark For Multi-Species Genome"
+  },
+  {
+   "group": "dna",
+   "title": "DNABERT-S: Pioneering Species Differentiation with Species-Aware DNA Embeddings",
+   "arxiv": "2402.08777",
+   "arxiv_title": "DNABERT-S: pioneering species differentiation with species-aware DNA embeddings"
+  },
+  {
+   "group": "dna",
+   "title": "VQDNA: Unleashing the Power of Vector Quantization for Multi-Species Genomic Sequence Modeling",
+   "arxiv": "2405.10812",
+   "arxiv_title": "VQDNA: Unleashing the Power of Vector Quantization for Multi-Species Genomic Sequence Modeling"
+  },
+  {
+   "group": "dna",
+   "title": "Model Decides How to Tokenize: Adaptive DNA Sequence Tokenization with MxDNA",
+   "arxiv": "2412.13716",
+   "arxiv_title": "Model Decides How to Tokenize: Adaptive DNA Sequence Tokenization with MxDNA"
+  },
+  {
+   "group": "dna",
+   "title": "Bio-xLSTM: Generative modeling, representation and in-context learning of biological and chemical sequences",
+   "arxiv": "2411.04165",
+   "arxiv_title": "Bio-xLSTM: Generative modeling, representation and in-context learning of biological and chemical sequences"
+  },
+  {
+   "group": "dna",
+   "title": "GENERator: A Long-Context Generative Genomic Foundation Model",
+   "arxiv": "2502.07272",
+   "arxiv_title": "GENERator: A Long-Context Generative Genomic Foundation Model"
+  },
+  {
+   "group": "dna",
+   "title": "HybriDNA: A Hybrid Transformer-Mamba2 Long-Range DNA Language Model",
+   "arxiv": "2502.10807",
+   "arxiv_title": "HybriDNA: A Hybrid Transformer-Mamba2 Long-Range DNA Language Model"
+  },
+  {
+   "group": "dna",
+   "title": "Omni-DNA: A Unified Genomic Foundation Model for Cross-Modal and Multi-Task Learning",
+   "arxiv": "2502.03499",
+   "arxiv_title": "Omni-DNA: A Unified Genomic Foundation Model for Cross-Modal and Multi-Task Learning"
+  },
+  {
+   "group": "dna",
+   "title": "GenBench: A Benchmarking Suite for Systematic Evaluation of Genomic Foundation Models",
+   "arxiv": "2406.01627",
+   "arxiv_title": "GenBench: A Benchmarking Suite for Systematic Evaluation of Genomic Foundation Models"
+  },
+  {
+   "group": "dna",
+   "title": "DART-Eval: A Comprehensive DNA Language Model Evaluation Benchmark on Regulatory DNA",
+   "arxiv": "2412.05430",
+   "arxiv_title": "DART-Eval: A Comprehensive DNA Language Model Evaluation Benchmark on Regulatory DNA"
+  },
+  {
+   "group": "dna",
+   "title": "BarcodeBERT: Transformers for Biodiversity Analysis",
+   "arxiv": "2311.02401",
+   "arxiv_title": "BarcodeBERT: transformers for biodiversity analyses"
+  },
+  {
+   "group": "dna",
+   "title": "Revisiting Convolution Architecture in the Realm of DNA Foundation Models",
+   "arxiv": "2502.18538",
+   "arxiv_title": "Revisiting Convolution Architecture in the Realm of DNA Foundation Models"
+  },
+  {
+   "group": "dna",
+   "title": "Beyond Masked and Unmasked: Discrete Diffusion Models via Partial Masking",
+   "arxiv": "2505.18495",
+   "arxiv_title": "Beyond Masked and Unmasked: Discrete Diffusion Models via Partial Masking"
+  },
+  {
+   "group": "dna",
+   "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+   "arxiv": "2312.00752",
+   "arxiv_title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces"
+  },
+  {
+   "group": "dna",
+   "title": "Hyena Hierarchy: Towards Larger Convolutional Language Models",
+   "arxiv": "2302.10866",
+   "arxiv_title": "Hyena Hierarchy: Towards Larger Convolutional Language Models"
+  },
+  {
+   "group": "dna",
+   "title": "Genomic Language Models: Opportunities and Challenges",
+   "arxiv": "2407.11435",
+   "arxiv_title": "Genomic language models: opportunities and challenges"
+  },
+  {
+   "group": "dna",
+   "title": "Understanding the Natural Language of DNA using Encoder-Decoder Foundation Models with Byte-level Precision",
+   "arxiv": "2311.02333",
+   "arxiv_title": "Understanding the natural language of DNA using encoder\u2013decoder foundation models with byte-level precision"
+  },
+  {
+   "group": "dna",
+   "title": "JanusDNA: A Powerful Bi-directional Hybrid DNA Foundation Model",
+   "arxiv": "2505.17257",
+   "arxiv_title": "JanusDNA: A Powerful Bi-directional Hybrid DNA Foundation Model"
+  },
+  {
+   "group": "dna",
+   "title": "Long-range gene expression prediction with token alignment of large language model",
+   "arxiv": "2410.01858",
+   "arxiv_title": "Long-range gene expression prediction with token alignment of large language model"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Gene Regulatory Network Inference in the Presence of Dropouts: a Causal View",
+   "arxiv": "2403.15500",
+   "arxiv_title": "Gene Regulatory Network Inference in the Presence of Dropouts: a Causal View"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "A Real-World WebAgent with Planning, Long Context Understanding, and Program Synthesis",
+   "arxiv": "2307.12856",
+   "arxiv_title": "A Real-World WebAgent with Planning, Long Context Understanding, and Program Synthesis"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "LongLoRA: Efficient Fine-tuning of Long-Context Large Language Models",
+   "arxiv": "2309.12307",
+   "arxiv_title": "LongLoRA: Efficient Fine-tuning of Long-Context Large Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Predictive auxiliary objectives in deep RL mimic learning in the brain",
+   "arxiv": "2310.06089",
+   "arxiv_title": "Predictive auxiliary objectives in deep RL mimic learning in the brain"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Robust agents learn causal world models",
+   "arxiv": "2402.10877",
+   "arxiv_title": "Robust agents learn causal world models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "ASID: Active Exploration for System Identification in Robotic Manipulation",
+   "arxiv": "2404.12308",
+   "arxiv_title": "ASID: Active Exploration for System Identification in Robotic Manipulation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "MathVista: Evaluating Mathematical Reasoning of Foundation Models in Visual Contexts",
+   "arxiv": "2310.02255",
+   "arxiv_title": "MathVista: Evaluating Mathematical Reasoning of Foundation Models in Visual Contexts"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "ClimODE: Climate and Weather Forecasting with Physics-informed Neural ODEs",
+   "arxiv": "2404.10024",
+   "arxiv_title": "ClimODE: Climate and Weather Forecasting with Physics-informed Neural ODEs"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Protein Discovery with Discrete Walk-Jump Sampling",
+   "arxiv": "2306.12360",
+   "arxiv_title": "Protein Discovery with Discrete Walk-Jump Sampling"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs",
+   "arxiv": "2310.01801",
+   "arxiv_title": "Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Learning Interactive Real-World Simulators",
+   "arxiv": "2310.06114",
+   "arxiv_title": "Learning Interactive Real-World Simulators"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Lipschitz Singularities in Diffusion Models",
+   "arxiv": "2306.11251",
+   "arxiv_title": "Lipschitz Singularities in Diffusion Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Vision Transformers Need Registers",
+   "arxiv": "2309.16588",
+   "arxiv_title": "Vision Transformers Need Registers"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Beyond Weisfeiler-Lehman: A Quantitative Framework for GNN Expressiveness",
+   "arxiv": "2401.08514",
+   "arxiv_title": "Beyond Weisfeiler-Lehman: A Quantitative Framework for GNN Expressiveness"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework",
+   "arxiv": "2308.00352",
+   "arxiv_title": "MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Improved Techniques for Training Consistency Models",
+   "arxiv": "2310.14189",
+   "arxiv_title": "Improved Techniques for Training Consistency Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "The mechanistic basis of data dependence and abrupt learning in an in-context classification task",
+   "arxiv": "2312.03002",
+   "arxiv_title": "The mechanistic basis of data dependence and abrupt learning in an in-context classification task"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Understanding In-Context Learning in Transformers and LLMs by Learning to Learn Discrete Functions",
+   "arxiv": "2310.03016",
+   "arxiv_title": "Understanding In-Context Learning in Transformers and LLMs by Learning to Learn Discrete Functions"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Ghost on the Shell: An Expressive Representation of General 3D Shapes",
+   "arxiv": "2310.15168",
+   "arxiv_title": "Ghost on the Shell: An Expressive Representation of General 3D Shapes"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "W\u00fcrstchen: An Efficient Architecture for Large-Scale Text-to-Image Diffusion Models",
+   "arxiv": null,
+   "arxiv_title": null
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "LRM: Large Reconstruction Model for Single Image to 3D",
+   "arxiv": "2311.04400",
+   "arxiv_title": "LRM: Large Reconstruction Model for Single Image to 3D"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+   "arxiv": "2310.11511",
+   "arxiv_title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Improving Convergence and Generalization Using Parameter Symmetries",
+   "arxiv": "2305.13404",
+   "arxiv_title": "Improving Convergence and Generalization Using Parameter Symmetries"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Unified Generative Modeling of 3D Molecules with Bayesian Flow Networks",
+   "arxiv": "2403.15441",
+   "arxiv_title": "Unified Generative Modeling of 3D Molecules via Bayesian Flow Networks"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "How Well Do Supervised 3D Models Transfer to Medical Imaging Tasks?",
+   "arxiv": "2501.11253",
+   "arxiv_title": "How Well Do Supervised 3D Models Transfer to Medical Imaging Tasks?"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "LoftQ: LoRA-Fine-Tuning-aware Quantization for Large Language Models",
+   "arxiv": "2310.08659",
+   "arxiv_title": "LoftQ: LoRA-Fine-Tuning-Aware Quantization for Large Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Meta Continual Learning Revisited: Implicitly Enhancing Online Hessian Approximation via Variance Reduction",
+   "arxiv": null,
+   "arxiv_title": "Trust Region Continual Learning as an Implicit Meta-Learner"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Learning Energy Decompositions for Partial Inference in GFlowNets",
+   "arxiv": "2310.03301",
+   "arxiv_title": "Learning Energy Decompositions for Partial Inference of GFlowNets"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "ValUES: A Framework for Systematic Validation of Uncertainty Estimation in Semantic Segmentation",
+   "arxiv": "2401.08501",
+   "arxiv_title": "ValUES: A Framework for Systematic Validation of Uncertainty Estimation in Semantic Segmentation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Phenomenal Yet Puzzling: Testing Inductive Reasoning Capabilities of Language Models with Hypothesis Refinement",
+   "arxiv": "2310.08559",
+   "arxiv_title": "Phenomenal Yet Puzzling: Testing Inductive Reasoning Capabilities of Language Models with Hypothesis Refinement"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Cameras as Rays: Pose Estimation via Ray Diffusion",
+   "arxiv": "2402.14817",
+   "arxiv_title": "Cameras as Rays: Pose Estimation via Ray Diffusion"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Approximating Nash Equilibria in Normal-Form Games via Stochastic Optimization",
+   "arxiv": "2310.06689",
+   "arxiv_title": "Approximating Nash Equilibria in Normal-Form Games via Stochastic Optimization"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "ReLU Strikes Back: Exploiting Activation Sparsity in Large Language Models",
+   "arxiv": "2310.04564",
+   "arxiv_title": "ReLU Strikes Back: Exploiting Activation Sparsity in Large Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Topological data analysis on noisy quantum computers",
+   "arxiv": "2209.09371",
+   "arxiv_title": "Topological data analysis on noisy quantum computers"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Amortizing intractable inference in large language models",
+   "arxiv": "2310.04363",
+   "arxiv_title": "Amortizing intractable inference in large language models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Efficient Episodic Memory Utilization of Cooperative Multi-Agent Reinforcement Learning",
+   "arxiv": "2403.01112",
+   "arxiv_title": "Efficient Episodic Memory Utilization of Cooperative Multi-Agent Reinforcement Learning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "METRA: Scalable Unsupervised RL with Metric-Aware Abstraction",
+   "arxiv": "2310.08887",
+   "arxiv_title": "METRA: Scalable Unsupervised RL with Metric-Aware Abstraction"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Monte Carlo guided Denoising Diffusion models for Bayesian linear inverse problems.",
+   "arxiv": null,
+   "arxiv_title": "Monte Carlo guided Diffusion for Bayesian linear inverse problems"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Flow Matching on General Geometries",
+   "arxiv": "2302.03660",
+   "arxiv_title": "Flow Matching on General Geometries"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "SWE-bench: Can Language Models Resolve Real-world Github Issues?",
+   "arxiv": "2310.06770",
+   "arxiv_title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Batched Low-Rank Adaptation of Foundation Models",
+   "arxiv": "2312.05677",
+   "arxiv_title": "Batched Low-Rank Adaptation of Foundation Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Graph Neural Networks for Learning Equivariant Representations of Neural Networks",
+   "arxiv": "2403.12143",
+   "arxiv_title": "Graph Neural Networks for Learning Equivariant Representations of Neural Networks"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Pre-Training Goal-based Models for Sample-Efficient Reinforcement Learning",
+   "arxiv": null,
+   "arxiv_title": "Benchmarking Model-Based Reinforcement Learning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Interpreting CLIP's Image Representation via Text-Based Decomposition",
+   "arxiv": null,
+   "arxiv_title": "Decomposing and Interpreting Image Representations via Text in ViTs Beyond CLIP"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Neural Fine-Tuning Search for Few-Shot Learning",
+   "arxiv": "2306.09295",
+   "arxiv_title": "Neural Fine-Tuning Search for Few-Shot Learning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!",
+   "arxiv": "2310.03693",
+   "arxiv_title": "Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Generalization in diffusion models arises from geometry-adaptive harmonic representations",
+   "arxiv": "2310.02557",
+   "arxiv_title": "Generalization in diffusion models arises from geometry-adaptive harmonic representations"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Finetuning Text-to-Image Diffusion Models for Fairness",
+   "arxiv": "2311.07604",
+   "arxiv_title": "Finetuning Text-to-Image Diffusion Models for Fairness"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Latent Trajectory Learning for Limited Timestamps under Distribution Shift over Time",
+   "arxiv": null,
+   "arxiv_title": "Learning When to Adapt: Reactivity-Conditioned Residual Adaptation under Human-Robot Distribution Shift"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Diffusion Model for Dense Matching",
+   "arxiv": "2305.19094",
+   "arxiv_title": "Diffusion Model for Dense Matching"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Is ImageNet worth 1 video? Learning strong image encoders from 1 long unlabelled video",
+   "arxiv": "2310.08584",
+   "arxiv_title": "Is ImageNet worth 1 video? Learning strong image encoders from 1 long unlabelled video"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Quick-Tune: Quickly Learning Which Pretrained Model to Finetune and How",
+   "arxiv": "2306.03828",
+   "arxiv_title": "Quick-Tune: Quickly Learning Which Pretrained Model to Finetune and How"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Unprocessing Seven Years of Algorithmic Fairness",
+   "arxiv": "2306.07261",
+   "arxiv_title": "Unprocessing Seven Years of Algorithmic Fairness"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Generative Modeling with Phase Stochastic Bridge",
+   "arxiv": "2310.07805",
+   "arxiv_title": "Generative Modeling with Phase Stochastic Bridges"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Multi-granularity Correspondence Learning from Long-term Noisy Videos",
+   "arxiv": "2401.16702",
+   "arxiv_title": "Multi-granularity Correspondence Learning from Long-term Noisy Videos"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Candidate Label Set Pruning: A Data-centric Perspective for Deep Partial-label Learning",
+   "arxiv": null,
+   "arxiv_title": "Realistic Evaluation of Deep Partial-Label Learning Algorithms"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "GNNCert: Deterministic Certification of Graph Neural Networks against Adversarial Perturbations",
+   "arxiv": null,
+   "arxiv_title": "Provably Robust Explainable Graph Neural Networks against Graph Perturbation Attacks"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Multi-Source Diffusion Models for Simultaneous Music Generation and Separation",
+   "arxiv": "2302.02257",
+   "arxiv_title": "Multi-Source Diffusion Models for Simultaneous Music Generation and Separation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Proving Test Set Contamination in Black-Box Language Models",
+   "arxiv": "2310.17623",
+   "arxiv_title": "Proving Test Set Contamination in Black Box Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Zipformer: A faster and better encoder for automatic speech recognition",
+   "arxiv": "2310.11230",
+   "arxiv_title": "Zipformer: A faster and better encoder for automatic speech recognition"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "ExeDec: Execution Decomposition for Compositional Generalization in Neural Program Synthesis",
+   "arxiv": "2307.13883",
+   "arxiv_title": "ExeDec: Execution Decomposition for Compositional Generalization in Neural Program Synthesis"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Towards a statistical theory of data selection under weak supervision",
+   "arxiv": "2309.14563",
+   "arxiv_title": "Towards a statistical theory of data selection under weak supervision"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "LLMCarbon: Modeling the End-to-End Carbon Footprint of Large Language Models",
+   "arxiv": "2309.14393",
+   "arxiv_title": "LLMCarbon: Modeling the end-to-end Carbon Footprint of Large Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "How I Warped Your Noise: a Temporally-Correlated Noise Prior for Diffusion Models",
+   "arxiv": null,
+   "arxiv_title": "Infinite-Resolution Integral Noise Warping for Diffusion Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Never Train from Scratch: Fair Comparison of Long-Sequence Models Requires Data-Driven Priors",
+   "arxiv": "2310.02980",
+   "arxiv_title": "Never Train from Scratch: Fair Comparison of Long-Sequence Models Requires Data-Driven Priors"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Small-scale proxies for large-scale Transformer training instabilities",
+   "arxiv": "2309.14322",
+   "arxiv_title": "Small-scale proxies for large-scale Transformer training instabilities"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "DreamGaussian: Generative Gaussian Splatting for Efficient 3D Content Creation",
+   "arxiv": "2309.16653",
+   "arxiv_title": "DreamGaussian: Generative Gaussian Splatting for Efficient 3D Content Creation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Less is More: Fewer Interpretable Region via Submodular Subset Selection",
+   "arxiv": "2402.09164",
+   "arxiv_title": "Less is More: Fewer Interpretable Region via Submodular Subset Selection"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "One-shot Empirical Privacy Estimation for Federated Learning",
+   "arxiv": "2302.03098",
+   "arxiv_title": "One-shot Empirical Privacy Estimation for Federated Learning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "On the Humanity of Conversational AI: Evaluating the Psychological Portrayal of LLMs",
+   "arxiv": null,
+   "arxiv_title": "A Review of Incorporating Psychological Theories in LLMs"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "\"What Data Benefits My Classifier?\" Enhancing Model Performance and Interpretability through Influence-Based Data Selection",
+   "arxiv": null,
+   "arxiv_title": "What Is The Performance Ceiling of My Classifier? Utilizing Category-Wise Influence Functions for Pareto Frontier Analysis"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "An Analytical Solution to Gauss-Newton Loss for Direct Image Alignment",
+   "arxiv": null,
+   "arxiv_title": "Semantic Image Alignment for Vehicle Localization"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "On the Joint Interaction of Models, Data, and Features",
+   "arxiv": "2306.04793",
+   "arxiv_title": "On the Joint Interaction of Models, Data, and Features"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Statistically Optimal $K$-means Clustering via Nonnegative Low-rank Semidefinite Programming",
+   "arxiv": "2305.18436",
+   "arxiv_title": "Statistically Optimal K-means Clustering via Nonnegative Low-rank Semidefinite Programming"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Knowledge Card: Filling LLMs' Knowledge Gaps with Plug-in Specialized Language Models",
+   "arxiv": "2305.09955",
+   "arxiv_title": "Knowledge Card: Filling LLMs' Knowledge Gaps with Plug-in Specialized Language Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Provable Compositional Generalization for Object-Centric Learning",
+   "arxiv": "2310.05327",
+   "arxiv_title": "Provable Compositional Generalization for Object-Centric Learning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Mastering Memory Tasks with World Models",
+   "arxiv": "2403.04253",
+   "arxiv_title": "Mastering Memory Tasks with World Models"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Self-Alignment with Instruction Backtranslation",
+   "arxiv": "2308.06259",
+   "arxiv_title": "Self-Alignment with Instruction Backtranslation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Accelerating Distributed Stochastic Optimization via Self-Repellent Random Walks",
+   "arxiv": "2401.09665",
+   "arxiv_title": "Accelerating Distributed Stochastic Optimization via Self-Repellent Random Walks"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Multisize Dataset Condensation",
+   "arxiv": "2403.06075",
+   "arxiv_title": "Multisize Dataset Condensation"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "InfoBatch: Lossless Training Speed Up by Unbiased Dynamic Data Pruning",
+   "arxiv": "2303.04947",
+   "arxiv_title": "InfoBatch: Lossless Training Speed Up by Unbiased Dynamic Data Pruning"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "LEGO-Prover: Neural Theorem Proving with Growing Libraries",
+   "arxiv": "2310.00656",
+   "arxiv_title": "LEGO-Prover: Neural Theorem Proving with Growing Libraries"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space",
+   "arxiv": "2310.09656",
+   "arxiv_title": "Mixed-Type Tabular Data Synthesis with Score-based Diffusion in Latent Space"
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Improved Active Learning via Dependent Leverage Score Sampling",
+   "arxiv": null,
+   "arxiv_title": null
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "Detecting, Explaining, and Mitigating Memorization in Diffusion Models",
+   "arxiv": null,
+   "arxiv_title": null
+  },
+  {
+   "group": "iclr2024-oral",
+   "title": "BooookScore: A systematic exploration of book-length summarization in the era of LLMs",
+   "arxiv": null,
+   "arxiv_title": null
+  }
+ ]
+}
