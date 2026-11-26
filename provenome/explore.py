@@ -75,6 +75,47 @@ RETURN n.row + ' · ' + n.column AS number, type(r) AS relationship, labels(x)[0
 ]
 
 
+LIBRARY_EXAMPLES = [
+    {
+        "title": "Every result reported in two or more papers",
+        "kind": "graph",
+        "cypher": """MATCH (x:Result)<-[:OF]-(r:Report)-[:IN]->(p:Paper)
+WITH x, collect(p.method + ' ' + toString(r.last)) AS reports
+RETURN x.key AS result, size(reports) AS papers, reports
+ORDER BY papers DESC, result""",
+    },
+    {
+        "title": "Reports compared with the paper that introduced the method",
+        "kind": "changed",
+        "cypher": """MATCH (r:Report)-[s:SAME_RESULT]->(h:Report)-[:IN]->(home:Paper), (r)-[:IN]->(p:Paper)
+RETURN p.method AS paper, r.row AS row, r.column AS column, r.last AS value, r.scale AS scale,
+       home.method AS source, h.versions AS source_versions, h.values AS source_values, s.verdict AS verdict""",
+    },
+    {
+        "title": "Quotes of a value that a later version changed",
+        "kind": "draft",
+        "cypher": """MATCH (r:Report)-[s:SAME_RESULT {verdict: 'earlier'}]->(h:Report)-[:IN]->(home:Paper), (r)-[:IN]->(p:Paper)
+RETURN p.title AS quoting_paper, r.row AS row, r.last AS quoted, s.version AS from_version,
+       home.title AS source, h.last AS source_now""",
+    },
+    {
+        "title": "Pairs of papers and how many results they share",
+        "kind": "paper",
+        "cypher": """MATCH (a:Paper)<-[:IN]-(:Report)-[:OF]->(x:Result)<-[:OF]-(:Report)-[:IN]->(b:Paper)
+WHERE a.arxiv < b.arxiv
+RETURN a.method AS paper, b.method AS other, count(DISTINCT x) AS shared
+ORDER BY shared DESC""",
+    },
+    {
+        "title": "Methods and the papers that introduced them",
+        "kind": "claim",
+        "cypher": """MATCH (n:Name)-[:METHOD_OF]->(p:Paper)
+OPTIONAL MATCH (x:Result)-[:NAMED]->(n)
+RETURN n.name AS method, p.title AS introduced_in, count(x) AS results_shared""",
+    },
+]
+
+
 def _literal(v) -> str:
     if isinstance(v, str):
         return "'" + v.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -96,6 +137,8 @@ def _questions() -> list[dict]:
 
 
 def examples(arxiv: str) -> list[dict]:
+    if arxiv == "library":
+        return [dict(e, source="example") for e in LIBRARY_EXAMPLES]
     out = [dict(e, source="example") for e in EXAMPLES]
     for q in _questions():
         if q.get("paper") == arxiv:

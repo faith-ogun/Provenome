@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   FileText, Layers, Table2, Hash, Quote, ShieldAlert, FolderGit2, GitCommitHorizontal, FileCode,
-  MessageSquareWarning, Package, History, NotebookPen, Laptop, Circle,
+  MessageSquareWarning, Package, History, NotebookPen, Laptop, Circle, Target, Tag,
 } from 'lucide-react';
 
 export type SchemaLabel = { label: string; n: number; properties: string[] };
@@ -24,6 +24,9 @@ export const LABEL_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
   Revision: { icon: History, color: 'k-checkpoint' },
   Note: { icon: NotebookPen, color: 'k-data' },
   Rebuild: { icon: Laptop, color: 'k-rebuild' },
+  Result: { icon: Target, color: 'orange' },
+  Report: { icon: Hash, color: 'k-data' },
+  Name: { icon: Tag, color: 'k-claim' },
 };
 export const look = (label: string) => LABEL_LOOK[label] ?? { icon: Circle, color: 'faint' };
 
@@ -34,6 +37,8 @@ const PLACE: Record<string, [number, number]> = {
   Note: [575, 378],
   Repo: [110, 460], Issue: [390, 460], Commit: [670, 460], Checkpoint: [950, 460],
   File: [720, 548], Revision: [950, 548],
+  // the library store
+  Result: [550, 290], Report: [550, 100], Name: [950, 290],
 };
 const SPARE: [number, number][] = [[110, 290], [110, 548], [390, 548]];
 /* Edges that would cross a box if drawn straight bend around it. */
@@ -67,6 +72,16 @@ export function SchemaView({ labels, links, onPick }: {
     const placed: Box[] = [];
     const edges = [...groups.entries()].map(([key, rels]) => {
       const [sx, sy] = pos[rels[0].source], [tx, ty] = pos[rels[0].target];
+      const lines0 = rels.map((r) => `${r.rel} ${r.n.toLocaleString('en-GB')}`);
+      if (rels[0].source === rels[0].target) {
+        // A relationship from a label to itself loops out of the box's right side.
+        const w = Math.max(...lines0.map((s) => s.length)) * 9.2 + 18, h = lines0.length * 21 + 6;
+        const spot: [number, number] = [sx + BW / 2 + 70 + w / 2, sy];
+        placed.push({ x: spot[0] - w / 2, y: spot[1] - h / 2, w, h });
+        const total = rels.reduce((a, r) => a + r.n, 0);
+        return { key, rels, lines: lines0, w, h, spot, width: 1.4 + Math.log10(total + 1) * 1.1,
+          d: `M ${sx + BW / 2} ${sy - 14} C ${sx + BW / 2 + 80} ${sy - 70}, ${sx + BW / 2 + 80} ${sy + 70}, ${sx + BW / 2 + 4} ${sy + 14}` };
+      }
       const c = BEND[key] ?? [(sx + tx) / 2, (sy + ty) / 2];
       const at = (t: number): [number, number] => [
         (1 - t) ** 2 * sx + 2 * (1 - t) * t * c[0] + t ** 2 * tx,
@@ -93,9 +108,11 @@ export function SchemaView({ labels, links, onPick }: {
   }, [labels, links]);
 
   const lit = (key: string) => !hover || key.split('>').includes(hover);
+  // As tall as the boxes in use, so a small store (the library's) has no empty band underneath.
+  const height = Math.min(H, Math.max(...Object.values(layout.pos).map((p) => p[1])) + 80);
 
   return (
-    <svg className="schema" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The labels in this store and the relationships between them, with counts">
+    <svg className="schema" viewBox={`0 0 ${W} ${height}`} role="img" aria-label="The labels in this store and the relationships between them, with counts">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-strong)" />

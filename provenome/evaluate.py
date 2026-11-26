@@ -51,7 +51,8 @@ def _local_only(path: Path) -> bool:
 def build() -> list[dict]:
     """Questions from every store in the library, with answers and the Cypher that produced them."""
     out: list[dict] = []
-    for path in sorted(STORE.glob("*.rl")):
+    from .library import paper_stores
+    for path in paper_stores(STORE):
         if _local_only(path):
             continue  # a store kept out of git (RealMLP): judges would not have it, so it has no questions
         conn = relate.connect(str(path), read_only=True)

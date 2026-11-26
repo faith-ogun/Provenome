@@ -9,6 +9,7 @@ import { ChecksPage } from './pages/Checks';
 import { RebuildsPage } from './pages/Rebuilds';
 import { AskPage } from './pages/Ask';
 import { ExplorePage } from './pages/Explore';
+import { AcrossPage } from './pages/Across';
 
 export function App() {
   return (
@@ -16,6 +17,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<LibraryPage />} />
         <Route path="/add" element={<AddPaperPage />} />
+        <Route path="/across" element={<AcrossPage />} />
+        <Route path="/across/explore" element={<ExplorePage store="library" />} />
         <Route path="/papers/:arxiv" element={<OverviewPage />} />
         <Route path="/papers/:arxiv/numbers" element={<NumbersPage />} />
         <Route path="/papers/:arxiv/numbers/:slug" element={<NumbersPage />} />

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch } from 'react-router-dom';
-import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles, Network } from 'lucide-react';
+import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles, Network, GitCompareArrows } from 'lucide-react';
 import { useApi, day, shortName, type Overview, type PaperSummary } from '../api';
 import { useAsOf } from '../state';
 
@@ -46,6 +46,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <Library size={20} />All papers<span className="count">{lib.data?.papers.length ?? ''}</span>
           </NavLink>
+          <NavLink to="/across" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <GitCompareArrows size={20} />Across papers
+          </NavLink>
           {lib.data?.papers.map((p) => (
             <NavLink key={p.arxiv} to={`/papers/${p.arxiv}`} className={() => `nav-link paper${arxiv === p.arxiv ? ' current' : ''}`}>
               <FileText size={18} />
@@ -74,6 +77,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <Link to="/">Library</Link>
             {paper && <><ChevronRight size={16} /><Link to={base}>{shortName(paper)}</Link></>}
             {here && here !== 'Overview' && <><ChevronRight size={16} /><b>{here}</b></>}
+            {pathname.startsWith('/across') && <><ChevronRight size={16} /><Link to="/across">Across papers</Link></>}
+            {pathname === '/across/explore' && <><ChevronRight size={16} /><b>Explore</b></>}
           </div>
           {arxiv && versions.length > 1 && (
             <div className="asof">

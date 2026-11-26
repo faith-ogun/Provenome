@@ -30,8 +30,10 @@ const EX_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
 const n = (x: number) => x.toLocaleString('en-GB');
 const size = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
 
-export function ExplorePage() {
-  const { arxiv } = useParams();
+/** One store's Explore page: a paper's (/papers/:arxiv/explore) or the library store's (/across/explore). */
+export function ExplorePage({ store }: { store?: string }) {
+  const params0 = useParams();
+  const arxiv = store ?? params0.arxiv;
   const [params] = useSearchParams();
   const { data, error } = useApi<Schema>(`/api/papers/${arxiv}/schema`);
   const [query, setQuery] = useState('');
@@ -80,8 +82,10 @@ export function ExplorePage() {
         <span className="eyebrow">Explore</span>
         <h1>{n(data.nodes)} nodes and {n(data.relationships)} relationships in one file</h1>
         <p>
-          <code className="path">{data.file}</code> ({size(data.bytes)}) is this paper’s Relate store, committed with the code.
-          Every page here reads it with Cypher. Click a box or a relationship to query it, or write your own below.
+          {store === 'library'
+            ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the library’s Relate store, rebuilt from every paper’s store when the server starts and when a paper is added. It links the same result across papers.</>
+            : <><code className="path">{data.file}</code> ({size(data.bytes)}) is this paper’s Relate store, committed with the code. Every page here reads it with Cypher.</>}
+          {' '}Click a box or a relationship to query it, or write your own below.
         </p>
       </div>
 

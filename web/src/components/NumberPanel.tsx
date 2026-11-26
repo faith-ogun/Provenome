@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2, TerminalSquare } from 'lucide-react';
-import { day, fmt, tableName, useApi, type NumberDetail, type Version } from '../api';
+import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2, TerminalSquare, Library } from 'lucide-react';
+import { day, fmt, shortName, tableName, useApi, type Elsewhere, type NumberDetail, type Version } from '../api';
 import { useAsOf } from '../state';
 import { KindTile, type Kind } from './kinds';
 import { Lineage } from './Lineage';
@@ -55,6 +55,7 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
             </div>
           </div>
         )}
+        {d.elsewhere.length > 0 && <ElsewhereCard rows={d.elsewhere} />}
         {fails.map((c) => (
           <Link key={c.id} to={`/papers/${arxiv}/checks`} className="flag"><OctagonX />{c.title}</Link>
         ))}
@@ -175,4 +176,35 @@ function story(d: NumberDetail, at: string | null, versions: Version[]): Step[] 
       body: `Published ${day(k.created)}, ${k.revisions} revisions${d.checkpoints.length > 1 ? `, and ${d.checkpoints.length - 1} more checkpoints` : ''}.` });
   }
   return s;
+}
+
+/** The same result in other papers of the library, each compared with the paper that introduced the method. */
+function ElsewhereCard({ rows }: { rows: Elsewhere[] }) {
+  return (
+    <div className="lin-card elsewhere">
+      <div className="else-head"><Library size={22} color="var(--k-data)" /><b>Also in {rows.length === 1 ? 'one other paper' : `${rows.length} other papers`}</b></div>
+      {rows.map((r) => {
+        const last = r.values[r.values.length - 1];
+        const mine = (last * r.scale) / r.my_scale;
+        const [tone, text] = verdictText(r);
+        return (
+          <Link key={r.arxiv + r.slug} to={`/papers/${r.arxiv}/numbers/${r.slug}`} className="else-row">
+            <span className="else-paper">{shortName({ method: r.method, title: r.title })}<span className="muted small"> · {r.table ? `Table ${r.table}` : 'a table'}</span></span>
+            <span className="else-val">{fmt(last)}{r.scale !== r.my_scale && <span className="muted small"> ({fmt(Math.round(mine * 100) / 100)})</span>}</span>
+            <span className={`chip ${tone}`}>{text}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function verdictText(r: Elsewhere): [string, string] {
+  if (r.they_match_us === 'latest') return ['ok', 'Quotes this paper’s latest value'];
+  if (r.they_match_us === 'earlier') return ['moved', `Quotes this paper’s ${r.they_match_version}, since changed`];
+  if (r.they_match_us === 'different') return ['neutral', 'A value of its own'];
+  if (r.we_match_them === 'latest') return ['ok', 'Matches its source’s latest value'];
+  if (r.we_match_them === 'earlier') return ['moved', `Matches its source’s ${r.we_match_version}, since changed`];
+  if (r.we_match_them === 'different') return ['neutral', 'Differs from its source'];
+  return ['neutral', 'The same result'];
 }

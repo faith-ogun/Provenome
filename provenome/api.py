@@ -8,6 +8,8 @@ connection per store at a time in a process, so reads of one store are serialise
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -21,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .explore import inline
+from .library import NAME as LIBRARY_NAME, paper_stores
 from .pipeline import STAGES, STORE, ingest
 from .sources.arxiv import parse_id
 
@@ -90,12 +93,69 @@ class Store:
         return r[0] if r else {}
 
 
+# ------------------------------------------------------------------ the library store
+
+def _relink() -> None:
+    """Rebuild store/library.rl in its own process: this one may hold the paper stores open, and Relate
+    allows one connection per store per process."""
+    with _lock(STORE / LIBRARY_NAME):
+        subprocess.run([sys.executable, "-m", "provenome", "link", "--store", str(STORE)], cwd=ROOT,
+                       capture_output=True, timeout=600)
+
+
+def _library_ready() -> bool:
+    if not (STORE / LIBRARY_NAME).exists():
+        _relink()
+    return (STORE / LIBRARY_NAME).exists()
+
+
+def _elsewhere(arxiv: str, slug: str) -> tuple[list[dict], list[str]]:
+    """The same result reported by other papers, from the library store, with how each compares."""
+    if not _library_ready():
+        return [], []
+    with Store("library") as s:
+        rows = s.rows("""
+            MATCH (me:Report {paper: $arxiv, slug: $slug})-[:OF]->(x:Result)<-[:OF]-(o:Report)-[:IN]->(p:Paper)
+            WHERE o.id <> me.id
+            OPTIONAL MATCH (o)-[a:SAME_RESULT]->(me)
+            OPTIONAL MATCH (me)-[b:SAME_RESULT]->(o)
+            RETURN p.arxiv AS arxiv, p.title AS title, p.method AS method, o.slug AS slug, o.table AS table,
+                   o.row AS row, o.column AS column, o.versions AS versions, o.values AS values, o.scale AS scale,
+                   me.scale AS my_scale, a.verdict AS they_match_us, a.version AS they_match_version,
+                   b.verdict AS we_match_them, b.version AS we_match_version
+            ORDER BY arxiv""", arxiv=arxiv, slug=slug)
+    return rows, s.cypher
+
+
+@app.get("/api/library")
+def library():
+    """Every result reported in two or more papers, each paper's values, and how they compare with the
+    paper that introduced the method."""
+    if not _library_ready():
+        return {"papers": 0, "results": [], "verdicts": {}, "cypher": []}
+    with Store("library") as s:
+        papers = s.one("MATCH (p:Paper) RETURN count(p) AS n")["n"]
+        results = s.rows("""
+            MATCH (x:Result)<-[:OF]-(r:Report)-[:IN]->(p:Paper)
+            OPTIONAL MATCH (r)-[c:SAME_RESULT]->(:Report)
+            OPTIONAL MATCH (:Name)-[:METHOD_OF]->(home:Paper) WHERE home.arxiv = p.arxiv AND (x)-[:NAMED]->(:Name)-[:METHOD_OF]->(home)
+            WITH x, r, p, c, home ORDER BY home IS NULL, p.arxiv
+            RETURN x.key AS key, x.papers AS papers,
+                   collect({arxiv: p.arxiv, title: p.title, method: p.method, slug: r.slug, table: r.table, row: r.row,
+                            column: r.column, versions: r.versions, values: r.values, scale: r.scale,
+                            home: home IS NOT NULL, verdict: c.verdict, version: c.version}) AS reports""")
+        verdicts = s.rows("MATCH ()-[c:SAME_RESULT]->() RETURN c.verdict AS verdict, count(*) AS n")
+    order = {"earlier": 0, "different": 1, "latest": 2}
+    results.sort(key=lambda r: (min(order.get(x["verdict"], 3) for x in r["reports"]), -r["papers"], r["key"]))
+    return {"papers": papers, "results": results, "verdicts": {v["verdict"]: v["n"] for v in verdicts}, "cypher": s.cypher}
+
+
 # ------------------------------------------------------------------ papers
 
 @app.get("/api/papers")
 def papers():
     out = []
-    for p in sorted(STORE.glob("*.rl")):
+    for p in paper_stores(STORE):
         try:
             with Store(p.stem) as s:
                 out.append(s.one("""
@@ -251,7 +311,8 @@ def number(arxiv: str, slug: str):
         repo = s.one("OPTIONAL MATCH (r:Repo) RETURN r.url AS url")
     if rebuild.get("rebuild"):
         rebuild["rebuild"]["seeds"] = json.loads(rebuild["rebuild"]["seeds"])
-    return {**n, "values": values, "drafts": drafts, "appears": appears, "checks": [c["check"] for c in checks],
+    elsewhere, elsewhere_cypher = _elsewhere(arxiv, slug)
+    return {**n, "elsewhere": elsewhere, "elsewhere_cypher": elsewhere_cypher, "values": values, "drafts": drafts, "appears": appears, "checks": [c["check"] for c in checks],
             "claims": claims, "window": window, "commits": commits, "revisions": revisions, "checkpoints": checkpoints,
             "issues": issues, "notes": [x["note"] for x in notes], "rebuild": rebuild or None, "repo": repo.get("url"),
             "cypher": s.cypher}
@@ -419,6 +480,7 @@ def add_paper(body: AddPaper):
     def work():
         try:
             job["result"] = ingest(arxiv, progress)
+            _relink()
             job["status"] = "done"
         except Exception as e:  # report it on the page rather than in a log nobody reads
             job["status"], job["error"] = "failed", f"{type(e).__name__}: {e}"

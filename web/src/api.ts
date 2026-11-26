@@ -39,8 +39,17 @@ export type NumberDetail = {
   notes: { id: string; title: string; text: string; source: string; author: string; verified: boolean }[];
   rebuild: { rebuild: Rebuild; used: string[] } | null;
   repo: string | null;
+  elsewhere: Elsewhere[];
+  elsewhere_cypher: string[];
   cypher: string[];
 };
+/** The same result in another paper, from the library store. A verdict compares a report with the paper that introduced the method. */
+export type Elsewhere = {
+  arxiv: string; title: string; method: string | null; slug: string; table: string | null; row: string; column: string;
+  versions: string[]; values: number[]; scale: number; my_scale: number;
+  they_match_us: Verdict | null; they_match_version: string | null; we_match_them: Verdict | null; we_match_version: string | null;
+};
+export type Verdict = 'latest' | 'earlier' | 'different';
 export type TimelineEvent = { kind: 'paper' | 'code' | 'checkpoint' | 'issue' | 'rebuild'; date: string; title: string; ref: string; url: string | null; detail: string };
 export type Job = { id: string; arxiv: string; status: 'running' | 'done' | 'failed'; error?: string; stages: { key: string; label: string; status: string; detail: string }[]; result?: { store: string; seconds: number } };
 

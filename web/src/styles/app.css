@@ -571,3 +571,26 @@ table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .query-block { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .query-block pre { width: 100%; }
 .btn.small-btn { padding: 6px 12px; font-size: 15px; }
+
+/* ------------------------------------------------------- across papers */
+.lin-card.elsewhere { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.else-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.else-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'paper val' 'chip chip'; gap: 4px 12px; align-items: center; padding: 8px 10px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.else-row:hover { background: var(--hover); }
+.else-paper { grid-area: paper; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.else-val { grid-area: val; font-family: var(--mono); font-weight: 600; }
+.else-row .chip { grid-area: chip; justify-self: start; }
+.stat.still:hover { transform: none; box-shadow: var(--shadow-sm); }
+.across-list { display: flex; flex-direction: column; gap: 16px; }
+.card.across { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+.card.across header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.card.across h3 { font-size: 19px; font-weight: 800; }
+.across-rows { display: flex; flex-direction: column; }
+.across-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.3fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); }
+.across-row:hover { background: var(--hover); }
+.a-paper { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.a-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-family: var(--mono); font-weight: 600; }
+.a-values > span { display: inline-flex; align-items: center; gap: 6px; }
+.a-values .was { color: var(--faint); text-decoration: line-through; }
+.a-values .muted.small { font-family: var(--font); font-weight: 500; }
+@media (max-width: 900px) { .across-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }

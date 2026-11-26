@@ -2,6 +2,7 @@
 
   python -m provenome ingest 2306.15794     build store/2306.15794.rl from arXiv, GitHub and Hugging Face
   python -m provenome serve                 the site and API on http://localhost:8000
+  python -m provenome link                  rebuild store/library.rl, which links the same result across papers
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     ing = sub.add_parser("ingest", help="build the store for one or more arXiv papers")
     ing.add_argument("papers", nargs="+", help="arXiv ids or links")
+    lnk = sub.add_parser("link", help="rebuild store/library.rl from every paper's store")
+    lnk.add_argument("--store", help="the folder of paper stores (default: store/)")
     srv = sub.add_parser("serve", help="serve the site and API")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument("--host", default="127.0.0.1")
@@ -25,9 +28,22 @@ def main(argv: list[str] | None = None) -> int:
         for p in a.papers:
             out = ingest(p)
             print(f"\n{out['arxiv']}: {out['store']} in {out['seconds']} s")
+        from .library import build
+        lib = build()
+        print(f"library: {lib['results']} results shared by two or more of {lib['papers']} papers")
+        return 0
+    if a.cmd == "link":
+        from pathlib import Path
+        from .library import build
+        lib = build(Path(a.store) if a.store else None)
+        print(f"{lib['store']}: {lib['papers']} papers, {lib['results']} results shared by two or more, "
+              f"{lib['links']} compared with the method's own paper {lib['verdicts']}")
         return 0
     if a.cmd == "serve":
         import uvicorn
+        from .library import build
+        lib = build()  # store/library.rl links the same result across papers; it is rebuilt from the paper stores
+        print(f"Library: {lib['papers']} papers, {lib['results']} results reported in two or more")
         uvicorn.run("provenome.api:app", host=a.host, port=a.port, log_level="info")
         return 0
     return 1
