@@ -82,7 +82,7 @@ def canonical(url: str) -> str:
     owner, name = url.split("github.com/")[1].split("/")[:2]
     try:
         r = httpx.get(f"https://api.github.com/repos/{owner}/{name}", follow_redirects=True, timeout=30,
-                      headers={"User-Agent": "provenome/0.1", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
+                      headers={"User-Agent": "paper-history/0.1 (research client)", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
                                                               if os.environ.get("GITHUB_TOKEN") else {})})
         if r.status_code == 200:
             return r.json().get("html_url") or url
@@ -138,7 +138,7 @@ def _api(path: str, cache: Path, params: dict | None = None) -> object:
     f = cache / "github-api" / f"{key}.json"
     if f.exists():
         return json.loads(f.read_text())
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "provenome/0.1"}
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "paper-history/0.1 (research client)"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     r = httpx.get(f"https://api.github.com{path}", params=params, headers=headers, timeout=60)

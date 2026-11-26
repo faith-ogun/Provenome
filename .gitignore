@@ -45,3 +45,6 @@ store/library.rl
 
 # Local Relate experiments in research/ (Faith, 26 Nov: never commit the smoke test)
 research/relate-smoke-test/*.rl
+
+# The census: about 100 papers, too big to commit; census/papers.json, runs.jsonl and the results are committed.
+census/store/

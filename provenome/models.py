@@ -24,6 +24,7 @@ class PaperMeta:
     comments: str        # e.g. "NeurIPS 2023 (Spotlight)"
     categories: list[str]
     versions: list[VersionMeta]
+    license: str = ""  # the licence the authors chose on arXiv, as a URL; empty means arXiv's default licence
 
 
 @dataclass

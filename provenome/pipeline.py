@@ -247,6 +247,7 @@ def ingest(text: str, progress: Progress | None = None, store_dir: Path = STORE,
     bundle = {
         "paper": {"arxiv": arxiv_id, "title": meta.title, "authors": meta.authors, "abstract": meta.abstract,
                   "comments": meta.comments, "categories": meta.categories, "method": method,
+                  "license": meta.license or "http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
                   "ingested": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": round(time.time() - t0, 1)},
         "versions": [{"name": v.name, "n": v.n, "date": v.date, "size": v.size, "source": sources[v.name][0],
                       "abstract": abstracts.get(v.name, ""),

@@ -32,7 +32,7 @@ def _get(path: str, cache: Path) -> object | None:
     if f.exists():
         return json.loads(f.read_text())
     try:
-        r = httpx.get(f"https://huggingface.co{path}", timeout=60, headers={"User-Agent": "provenome/0.1"})
+        r = httpx.get(f"https://huggingface.co{path}", timeout=60, headers={"User-Agent": "paper-history/0.1 (research client)"})
     except httpx.HTTPError:
         return None
     if r.status_code != 200:

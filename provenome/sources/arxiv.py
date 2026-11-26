@@ -20,7 +20,8 @@ import httpx
 
 from ..models import PaperMeta, VersionMeta
 
-UA = {"User-Agent": "provenome/0.1 (research tool; https://github.com/faith-ogun/Provenome)"}
+# A generic client name: requests must not name the project or its owner while the repository is private.
+UA = {"User-Agent": "paper-history/0.1 (research client)"}
 OAI = "https://oaipmh.arxiv.org/oai"
 NS = {"oai": "http://www.openarchives.org/OAI/2.0/", "raw": "http://arxiv.org/OAI/arXivRaw/"}
 _ID = re.compile(r"(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(v\d+)?", re.I)
@@ -38,11 +39,22 @@ def _client() -> httpx.Client:
     return httpx.Client(headers=UA, timeout=60, follow_redirects=True)
 
 
+def _get(url: str, params: dict | None = None) -> httpx.Response:
+    """GET with arXiv's manners: when it says to slow down (429, 503), wait as long as it asks and try again."""
+    with _client() as c:
+        for attempt in range(5):
+            r = c.get(url, params=params)
+            if r.status_code not in (429, 503):
+                return r
+            wait = r.headers.get("Retry-After", "")
+            time.sleep(int(wait) if wait.isdigit() else 15 * (attempt + 1))
+    return r
+
+
 def fetch_record(arxiv_id: str) -> PaperMeta:
     """Title, authors, abstract and every version with its date."""
-    with _client() as c:
-        r = c.get(OAI, params={"verb": "GetRecord", "identifier": f"oai:arXiv.org:{arxiv_id}", "metadataPrefix": "arXivRaw"})
-        r.raise_for_status()
+    r = _get(OAI, params={"verb": "GetRecord", "identifier": f"oai:arXiv.org:{arxiv_id}", "metadataPrefix": "arXivRaw"})
+    r.raise_for_status()
     root = ET.fromstring(r.text)
     err = root.find("oai:error", NS)
     if err is not None:
@@ -65,7 +77,8 @@ def fetch_record(arxiv_id: str) -> PaperMeta:
     versions.sort(key=lambda v: v.n)
     authors = [a.strip() for a in re.split(r",\s*|\s+and\s+", text("authors")) if a.strip()]
     return PaperMeta(arxiv=arxiv_id, title=text("title"), authors=authors, abstract=text("abstract"),
-                     comments=text("comments"), categories=text("categories").split(), versions=versions)
+                     comments=text("comments"), categories=text("categories").split(), versions=versions,
+                     license=text("license"))
 
 
 def fetch_source(arxiv_id: str, version: str, cache: Path) -> tuple[str, Path | None]:
@@ -79,11 +92,12 @@ def fetch_source(arxiv_id: str, version: str, cache: Path) -> tuple[str, Path | 
         kind = done.read_text().strip()
         return kind, (dest / "paper.pdf" if kind == "pdf" else dest / "src" if kind == "tex" else None)
     dest.mkdir(parents=True, exist_ok=True)
-    with _client() as c:
-        r = c.get(f"https://arxiv.org/e-print/{arxiv_id}{version}")
-    time.sleep(1.0)  # arXiv asks automated clients to go slowly
+    r = _get(f"https://arxiv.org/e-print/{arxiv_id}{version}")
+    time.sleep(3.0)  # arXiv asks automated clients for one request every 3 seconds
+    if r.status_code in (429, 503):
+        raise RuntimeError(f"arXiv is asking for fewer requests ({r.status_code}); try {arxiv_id}{version} later")
     if r.status_code != 200 or not r.content:
-        done.write_text("none")
+        done.write_text("none")  # remembered: this version has no source to download
         return "none", None
     data = r.content
     kind, out = _unpack(data, dest)

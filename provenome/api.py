@@ -150,6 +150,19 @@ def library():
     return {"papers": papers, "results": results, "verdicts": {v["verdict"]: v["n"] for v in verdicts}, "cypher": s.cypher}
 
 
+@app.get("/api/library/search")
+def library_search(q: str = ""):
+    """Every table in the library whose caption or row and column names match, searched with Relate's
+    full-text index (BM25) and followed in the same statement to its paper and any shared results."""
+    from .library import SEARCH, fts_query
+    text = fts_query(q)
+    if not text or not _library_ready():
+        return {"query": text, "tables": [], "cypher": []}
+    with Store("library") as s:
+        rows = s.rows(SEARCH, text=text)
+    return {"query": text, "tables": rows, "cypher": s.cypher}
+
+
 # ------------------------------------------------------------------ papers
 
 @app.get("/api/papers")

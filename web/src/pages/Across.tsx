@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GitCompareArrows, Braces, TerminalSquare, CircleCheck, History, Equal, Crown, ArrowRight } from 'lucide-react';
-import { fmt, shortName, useApi, type Verdict } from '../api';
+import { GitCompareArrows, Braces, TerminalSquare, CircleCheck, History, Equal, Crown, ArrowRight, Search, Table2 } from 'lucide-react';
+import { fmt, getJSON, shortCaption, shortName, useApi, type Verdict } from '../api';
 import { Tile } from '../components/kinds';
 
 type Report = {
@@ -32,6 +33,8 @@ export function AcrossPage() {
           When a paper reports a method that another paper in the library introduced, its value is compared with every version of that paper.
         </p>
       </div>
+
+      <LibrarySearch />
 
       <section className="stats">
         <Stat icon={GitCompareArrows} color="orange" value={n} label={`results reported in two or more of the ${data.papers} papers`} />
@@ -108,4 +111,49 @@ function runs(r: Report) {
     else out.push({ versions: [r.versions[i]], value });
   });
   return out;
+}
+
+type Hit = { arxiv: string; title: string; method: string | null; key: string; table: string | null; caption: string; numbers: number; score: number; shared: number };
+
+/** Every table in the library, searched by caption and by its row and column names (Relate's full-text index). */
+function LibrarySearch() {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState<{ query: string; tables: Hit[]; cypher: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!q.trim()) return;
+    setBusy(true);
+    try { setRes(await getJSON(`/api/library/search?q=${encodeURIComponent(q)}`)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card card-pad stack">
+      <form className="lib-search" onSubmit={go} role="search">
+        <Search aria-hidden="true" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every table in the library: a dataset, a task or a method, e.g. enhancers" aria-label="Search every table in the library" />
+        <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+      </form>
+      {res && (
+        res.tables.length === 0 ? <p className="muted">No table matches “{q}”.</p> : (
+          <div className="hits">
+            <p className="muted small">{res.tables.length} table{res.tables.length === 1 ? '' : 's'} in {new Set(res.tables.map((t) => t.arxiv)).size} paper{new Set(res.tables.map((t) => t.arxiv)).size === 1 ? '' : 's'}, searched for <code>{res.query}</code></p>
+            {res.tables.map((t) => (
+              <Link key={t.arxiv + t.key} to={`/papers/${t.arxiv}/numbers?table=${encodeURIComponent(t.key)}`} className="hit">
+                <Tile icon={Table2} color="k-paper" size="sm" />
+                <span className="hit-main">
+                  <b>{shortName(t)} · {t.table ? `Table ${t.table}` : 'a table'}</b>
+                  <span className="muted small">{shortCaption(t.caption, 16)}</span>
+                </span>
+                <span className="hit-side">
+                  <span className="chip neutral">{t.numbers} numbers</span>
+                  {t.shared > 0 && <span className="chip brand">{t.shared} shared with other papers</span>}
+                </span>
+              </Link>
+            ))}
+            <pre className="query">{res.cypher[0]}</pre>
+          </div>
+        )
+      )}
+    </section>
+  );
 }
