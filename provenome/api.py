@@ -163,6 +163,18 @@ def library_search(q: str = ""):
     return {"query": text, "tables": rows, "cypher": s.cypher}
 
 
+@app.get("/api/census")
+def census():
+    """What the census found across 93 papers (census/results.json, written by census/report.py), and which
+    of its papers are already in the library."""
+    f = ROOT / "census" / "results.json"
+    if not f.exists():
+        raise HTTPException(404, "No census results. Run census/run.py, then census/report.py.")
+    out = json.loads(f.read_text())
+    out["in_library"] = [p.stem.replace("_", "/") for p in paper_stores(STORE)]
+    return out
+
+
 # ------------------------------------------------------------------ papers
 
 @app.get("/api/papers")

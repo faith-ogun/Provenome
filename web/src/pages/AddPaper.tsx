@@ -38,8 +38,14 @@ const ICON = { done: CircleCheck, running: LoaderCircle, waiting: Circle, skippe
 export function AddPaperPage() {
   const [sp] = useSearchParams();
   const id = sp.get('job');
+  const start = sp.get('arxiv');
   const [job, setJob] = useState<Job | null>(null);
   const nav = useNavigate();
+  // A link such as /add?arxiv=2306.15794 (the Census page's "Add") starts reading that paper at once.
+  useEffect(() => {
+    if (!start || id) return;
+    addPaper(start).then((j) => nav(`/add?job=${j.id}`, { replace: true })).catch(() => undefined);
+  }, [start, id]);
   useEffect(() => {
     if (!id) return;
     let stop = false;

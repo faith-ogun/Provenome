@@ -126,3 +126,11 @@ def test_percentage_margin_is_not_a_finding():
                      versions={"v1": _pt("v1", cells)})
     assert not [c for c in checks.run([t], [], "LoRA", ["v1"]) if c["kind"] == "margin"]
     assert [c for c in bundle()["checks"] if c["kind"] == "margin"]  # the absolute margin in HyenaDNA still fails
+
+
+def test_census(client: TestClient):
+    """The Census page reads census/results.json (committed) and marks the papers already in the library."""
+    c = client.get("/api/census").json()
+    assert c["all"]["papers"] == 93 and c["all"]["comparable_with_changes"] <= c["all"]["comparable"]
+    assert {"iclr2024-oral", "dna"} <= set(c["by_group"]) and c["library"]["results"] > 0
+    assert c["in_library"] == ["0000.00001"]
