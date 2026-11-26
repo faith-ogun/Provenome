@@ -41,23 +41,6 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <Link to="/add" className="btn primary add-btn"><Plus />Add a paper</Link>
 
-        <nav className="nav-group" aria-label="Library">
-          <div className="nav-label">Library</div>
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            <Library size={20} />All papers<span className="count">{lib.data?.papers.length ?? ''}</span>
-          </NavLink>
-          <NavLink to="/across" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            <GitCompareArrows size={20} />Across papers
-          </NavLink>
-          {lib.data?.papers.map((p) => (
-            <NavLink key={p.arxiv} to={`/papers/${p.arxiv}`} className={() => `nav-link paper${arxiv === p.arxiv ? ' current' : ''}`}>
-              <FileText size={18} />
-              <span className="paper-name">{shortName(p)}</span>
-              {p.changed > 0 && <span className="count warn">{p.changed}</span>}
-            </NavLink>
-          ))}
-        </nav>
-
         {arxiv && (
           <nav className="nav-group pages" aria-label="This paper">
             <div className="nav-label">This paper</div>
@@ -69,6 +52,25 @@ export function Shell({ children }: { children: ReactNode }) {
             ))}
           </nav>
         )}
+        <nav className="nav-group" aria-label="Library">
+          <div className="nav-label">Library</div>
+          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <Library size={20} />All papers<span className="count">{lib.data?.papers.length ?? ''}</span>
+          </NavLink>
+          <NavLink to="/across" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <GitCompareArrows size={20} />Across papers
+          </NavLink>
+        </nav>
+        <nav className="nav-group papers" aria-label="Papers in the library">
+          {lib.data?.papers.map((p) => (
+            <NavLink key={p.arxiv} to={`/papers/${p.arxiv}`} className={() => `nav-link paper${arxiv === p.arxiv ? ' current' : ''}`}>
+              <FileText size={18} />
+              <span className="paper-name">{shortName(p)}</span>
+              {p.changed > 0 && <span className="count warn">{p.changed}</span>}
+            </NavLink>
+          ))}
+        </nav>
+
       </aside>
 
       <div className="main">

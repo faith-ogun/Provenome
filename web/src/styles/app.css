@@ -73,7 +73,7 @@ p { margin: 0; }
 .app { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100%; }
 
 .sidebar {
-  position: sticky; top: 0; height: 100vh;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 28px;
   padding: 24px 18px;
   border-right: 1px solid var(--line);
@@ -605,3 +605,5 @@ table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .hit-main .small { overflow-wrap: anywhere; }
 .hit-side { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 @media (max-width: 700px) { .hit { grid-template-columns: 34px minmax(0, 1fr); } .hit-side { grid-column: 2; justify-content: flex-start; } .lib-search { grid-template-columns: 24px minmax(0, 1fr); } .lib-search .btn { grid-column: 1 / -1; } }
+/* The list of papers continues the Library group above it. */
+.sidebar .nav-group.papers { margin-top: -24px; }
