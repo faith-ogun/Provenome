@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from .explore import inline
 from .pipeline import STAGES, STORE, ingest
 from .sources.arxiv import parse_id
 
@@ -80,7 +81,8 @@ class Store:
             self.lock.release()
 
     def rows(self, q: str, **params) -> list[dict]:
-        self.cypher.append(" ".join(q.split()))
+        # Recorded with its parameters written in, so it runs as shown (the Explore page's console takes it).
+        self.cypher.append(inline(" ".join(q.split()), params))
         return [{k: _plain(v) for k, v in dict(r).items()} for r in self.conn.execute(q, params)]
 
     def one(self, q: str, **params) -> dict:
@@ -318,6 +320,45 @@ def graph(arxiv: str, slug: str):
             RETURN DISTINCT labels(x)[0] AS label, coalesce(x.id, x.key, x.name, toString(x.number)) AS id,
                    coalesce(x.phrase, x.title, x.name, x.id) AS name, type(r) AS rel LIMIT 14""", slug=slug)
     return {"near": near, "via_table": via, "cypher": s.cypher}
+
+
+@app.get("/api/papers/{arxiv}/schema")
+def schema(arxiv: str):
+    """The store's shape for the Explore page: its labels, the relationships between them, each label's
+    properties, the file, and example queries for the console."""
+    from .explore import examples
+    with Store(arxiv) as s:
+        labels = s.rows("MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n ORDER BY n DESC")
+        links = s.rows("""
+            MATCH (a)-[r]->(b)
+            RETURN labels(a)[0] AS source, type(r) AS rel, labels(b)[0] AS target, count(*) AS n ORDER BY n DESC""")
+        props = s.rows("CALL db.schema.nodeTypeProperties()")
+    by_label: dict[str, list[str]] = defaultdict(list)
+    for p in props:
+        if p.get("propertyName"):
+            by_label[(p.get("nodeLabels") or [""])[0]].append(p["propertyName"])
+    for row in labels:
+        row["properties"] = sorted(by_label.get(row["label"], []))
+    return {"file": f"store/{s.path.name}", "bytes": s.path.stat().st_size,
+            "nodes": sum(r["n"] for r in labels), "relationships": sum(r["n"] for r in links),
+            "labels": labels, "links": links, "examples": examples(arxiv), "cypher": s.cypher}
+
+
+class Query(BaseModel):
+    cypher: str
+
+
+@app.post("/api/papers/{arxiv}/query")
+def run_query(arxiv: str, body: Query):
+    """Cypher from the Explore console, on a read-only connection (Relate refuses writes), in a child
+    process stopped after 20 seconds."""
+    from .cypher import isolated
+    q = body.cypher.strip()
+    if not q:
+        raise HTTPException(400, "Type a query first.")
+    path = _path(arxiv)
+    with _lock(path):
+        return isolated(path, q[:20000], max_rows=500, labels=True)
 
 
 class Question(BaseModel):

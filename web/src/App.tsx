@@ -8,6 +8,7 @@ import { TimelinePage } from './pages/Timeline';
 import { ChecksPage } from './pages/Checks';
 import { RebuildsPage } from './pages/Rebuilds';
 import { AskPage } from './pages/Ask';
+import { ExplorePage } from './pages/Explore';
 
 export function App() {
   return (
@@ -22,6 +23,7 @@ export function App() {
         <Route path="/papers/:arxiv/checks" element={<ChecksPage />} />
         <Route path="/papers/:arxiv/rebuilds" element={<RebuildsPage />} />
         <Route path="/papers/:arxiv/ask" element={<AskPage />} />
+        <Route path="/papers/:arxiv/explore" element={<ExplorePage />} />
         <Route path="*" element={<LibraryPage />} />
       </Routes>
     </Shell>

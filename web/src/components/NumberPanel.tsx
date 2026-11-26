@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2 } from 'lucide-react';
+import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2, TerminalSquare } from 'lucide-react';
 import { day, fmt, tableName, useApi, type NumberDetail, type Version } from '../api';
 import { useAsOf } from '../state';
 import { KindTile, type Kind } from './kinds';
@@ -103,7 +103,12 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
         {tab === 'query' && (
           <div className="stack">
             <p className="muted">The Cypher this panel ran on the paper’s Relate store, in order.</p>
-            {d.cypher.map((q, i) => <pre key={i} className="query">{q}</pre>)}
+            {d.cypher.map((q, i) => (
+              <div key={i} className="query-block">
+                <pre className="query">{q}</pre>
+                <Link className="btn ghost small-btn" to={`/papers/${arxiv}/explore?q=${encodeURIComponent(q)}`}><TerminalSquare />Run in Explore</Link>
+              </div>
+            ))}
           </div>
         )}
       </div>

@@ -96,6 +96,26 @@ def test_endpoints(client: TestClient):
     assert {e["label"] for e in g["via_table"]} >= {"Claim", "Issue", "Note"}
 
 
+def test_explore(client: TestClient):
+    """The Explore page: the store's shape, every example query, and a console that cannot write."""
+    s = client.get("/api/papers/0000.00001/schema").json()
+    assert s["file"] == "store/0000.00001.rl" and s["nodes"] == sum(x["n"] for x in s["labels"]) > 0
+    assert {"Number", "Table", "Version"} <= {x["label"] for x in s["labels"]}
+    assert any(x["source"] == "Number" and x["rel"] == "VALUE_IN" for x in s["links"])
+    assert "row" in next(x for x in s["labels"] if x["label"] == "Number")["properties"]
+    for e in s["examples"]:
+        r = client.post("/api/papers/0000.00001/query", json={"cypher": e["cypher"]}).json()
+        assert "error" not in r, (e["title"], r)
+    r = client.post("/api/papers/0000.00001/query", json={"cypher": "MATCH (n:Number) RETURN n LIMIT 1"}).json()
+    assert r["columns"] == ["n"] and r["rows"][0]["n"]["_labels"] == ["Number"]
+    w = client.post("/api/papers/0000.00001/query", json={"cypher": "CREATE (:Number {row: 'x'})"}).json()
+    assert "read-only" in w["error"]
+    # Every query a panel shows runs as shown, so "Run in Explore" works.
+    d = client.get(f"/api/papers/0000.00001/numbers/{slug('tab:gb|Coding|HyenaDNA')}").json()
+    for q in d["cypher"]:
+        assert "$" not in q and "error" not in client.post("/api/papers/0000.00001/query", json={"cypher": q}).json(), q
+
+
 def test_percentage_margin_is_not_a_finding():
     """LoRA's latency table prints "1482.0 (+2.2%)" against a baseline row: a relative change, not a gap in the row."""
     from provenome import checks

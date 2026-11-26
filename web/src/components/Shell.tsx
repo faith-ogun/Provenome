@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch } from 'react-router-dom';
-import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles, Network } from 'lucide-react';
 import { useApi, day, shortName, type Overview, type PaperSummary } from '../api';
 import { useAsOf } from '../state';
 
@@ -26,6 +26,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { to: `${base}/checks`, label: 'Checks', icon: ShieldAlert, count: c ? (c.checks.fail ?? 0) + (c.checks.warn ?? 0) : undefined },
     { to: `${base}/rebuilds`, label: 'Rebuilds', icon: Laptop, count: c?.rebuilds },
     { to: `${base}/ask`, label: 'Ask', icon: Sparkles },
+    { to: `${base}/explore`, label: 'Explore', icon: Network },
   ];
   const here = pages.find((p) => (p.end ? pathname === p.to : pathname.startsWith(p.to)))?.label;
   const paper = ov.data?.paper;
