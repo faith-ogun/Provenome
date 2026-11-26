@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Relate_1.2.0-one_file_per_paper-018BFF" alt="Relate 1.2.0, one single-file store per paper">
+  <img src="https://img.shields.io/badge/Relate_1.3.0-one_file_per_paper-018BFF" alt="Relate 1.3.0, one single-file store per paper">
   <img src="https://img.shields.io/badge/tests-34_passing-2ea043" alt="34 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_15.6_MB-DD611C" alt="Library of 8 papers, 15.6 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
@@ -157,7 +157,7 @@ assets/readme/      the logo and the screenshot above
 
 | Layer | Technology |
 |---|---|
-| Graph | Relate by Neo4j 1.2.0, single-file stores, Cypher |
+| Graph | Relate by Neo4j 1.3.0, single-file stores, Cypher |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
 | Site | React 18, TypeScript, Vite, lucide icons, Figtree |
 | Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
