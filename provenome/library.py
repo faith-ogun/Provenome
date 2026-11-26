@@ -97,7 +97,7 @@ def _read(path: Path) -> tuple[dict, list[dict], list[dict]]:
             MATCH (n)-[v:VALUE_IN]->(ver:Version) WHERE v.value IS NOT NULL
             WITH n, t, ver, v ORDER BY ver.n
             RETURN n.slug AS slug, n.row AS row, n.column AS column, n.ours AS ours, t.number AS table, t.key AS table_key,
-                   collect(ver.name) AS versions, collect(v.value) AS values""")]
+                   collect(ver.name) AS versions, collect(v.value) AS values, collect(coalesce(v.text, '')) AS texts""")]
     finally:
         conn.close()
     return paper, rows, tables
@@ -112,13 +112,32 @@ def _scaled(groups: dict) -> None:
             r["scaled"] = [round(x * r["scale"], 6) for x in r["values"]]
 
 
+def decimals(text: str, scale: int = 1) -> int | None:
+    """Decimal places a printed number carries, on the compared scale: "0.6360" at x100 carries 2."""
+    m = re.search(r"\d+(?:\.(\d+))?", text or "")
+    if not m:
+        return None
+    return max(0, len(m.group(1) or "") - (2 if scale == 100 else 0))
+
+
 def _verdict(other: dict, home: dict) -> tuple[str, str]:
-    """Compare another paper's latest value with every version of the method's own paper."""
+    """Compare another paper's latest value with every version of the method's own paper.
+
+    A value counts as the source's only when it is equal at the source's precision and carries no more
+    decimal places than the source printed: 0.6360 against 63.6, or 96.53 against 96.5, is a run of its own."""
     x = other["scaled"][-1]
-    if abs(x - home["scaled"][-1]) <= TOLERANCE:
+    mine = decimals(other["texts"][-1], other["scale"])
+
+    def same(i: int) -> bool:
+        theirs = decimals(home["texts"][i], home["scale"])
+        if mine is not None and theirs is not None and mine > theirs:
+            return False
+        return abs(x - home["scaled"][i]) <= TOLERANCE
+
+    if same(len(home["scaled"]) - 1):
         return "latest", home["versions"][-1]
-    for ver, val in zip(home["versions"][:-1], home["scaled"][:-1]):
-        if abs(x - val) <= TOLERANCE:
+    for i, ver in enumerate(home["versions"][:-1]):
+        if same(i):
             return "earlier", ver
     return "different", ""
 

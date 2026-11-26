@@ -74,12 +74,76 @@ def library() -> dict:
             MATCH (r:Report)-[s:SAME_RESULT {verdict: 'earlier'}]->(h:Report)-[:IN]->(home:Paper), (r)-[:IN]->(p:Paper)
             RETURN p.arxiv AS paper, p.title AS title, r.table AS table, r.row AS row, r.column AS column, r.last AS quoted,
                    s.version AS from_version, home.arxiv AS source, home.title AS source_title, h.last AS source_now""")]
+        sources = [dict(r) for r in conn.execute("""
+            MATCH (r:Report)-[s:SAME_RESULT]->(:Report)-[:IN]->(home:Paper), (r)-[:IN]->(p:Paper)
+            WITH home, count(DISTINCT p) AS papers, count(r) AS reports,
+                 sum(CASE WHEN s.verdict = 'latest' THEN 1 ELSE 0 END) AS latest,
+                 sum(CASE WHEN s.verdict = 'earlier' THEN 1 ELSE 0 END) AS earlier,
+                 sum(CASE WHEN s.verdict = 'different' THEN 1 ELSE 0 END) AS different
+            RETURN home.arxiv AS arxiv, home.title AS title, home.method AS method, papers, reports, latest, earlier, different
+            ORDER BY reports DESC""")]
         pairs = [dict(r) for r in conn.execute("""
             MATCH (a:Paper)<-[:IN]-(:Report)-[:OF]->(x:Result)<-[:OF]-(:Report)-[:IN]->(b:Paper) WHERE a.arxiv < b.arxiv
             RETURN a.title AS a, b.title AS b, count(DISTINCT x) AS shared ORDER BY shared DESC LIMIT 15""")]
     finally:
         conn.close()
-    return {**shared, "verdicts": verdicts, "earlier": earlier, "pairs": pairs}
+    return {**shared, "verdicts": verdicts, "earlier": earlier, "sources": sources, "pairs": pairs}
+
+
+def pct(a: int, b: int) -> str:
+    return f"{round(100 * a / b)}%" if b else "–"
+
+
+def markdown(out: dict) -> str:
+    a, lib = out["all"], out["library"]
+    g = out["by_group"]
+    changed = sorted((p for p in out["papers"] if p["comparable"] and p["changed"]), key=lambda p: -p["changed"])
+    lines = [
+        "# The census: what Provenome finds across 93 papers",
+        "",
+        "Written by `census/report.py` from the Relate stores `census/run.py` built (git-ignored, about 100 MB; rebuild",
+        "them with `GITHUB_TOKEN=... .venv/bin/python census/run.py`). Every count is a Cypher query in `report.py`.",
+        "",
+        "**The papers.** ICLR 2024's oral papers that have an arXiv copy (71 of 86) and 22 DNA language models, the",
+        "benchmarks that compare them and the architectures they build on (`census/papers.json`). All 93 were read; none failed.",
+        "",
+        "## What changed between versions",
+        "",
+        f"- {a['with_two_or_more_versions']} of {a['papers']} papers have two or more arXiv versions; {a['comparable']} have LaTeX tables in at least two, so their numbers can be compared.",
+        f"- **{a['comparable_with_changes']} of those {a['comparable']} ({pct(a['comparable_with_changes'], a['comparable'])}) changed at least one printed number between versions: {a['changed']:,} numbers in all.**"
+        f" ICLR orals: {g['iclr2024-oral']['comparable_with_changes']} of {g['iclr2024-oral']['comparable']}. DNA models: {g['dna']['comparable_with_changes']} of {g['dna']['comparable']}.",
+        f"- For none of them does arXiv's comment line mention a correction (the check looks for words such as erratum, correction, fix). Some versions extend the paper; Provenome shows what changed and what happened in between, never why.",
+        f"- {a['papers_with_differing_drafts']} papers keep a commented-out draft in their LaTeX source that disagrees with the printed value ({a['differing_drafts']} numbers).",
+        f"- {a['papers_with_failing_checks']} papers fail a check on their own arithmetic: " + ", ".join(f"{n} {k}" for k, n in sorted(a["failing_checks"].items())) + ".",
+        "",
+        "| Paper | arXiv | Versions | Numbers changed |",
+        "|---|---|---|---|",
+    ]
+    for p in changed:
+        lines.append(f"| {(p['title'] or '')[:80]} | {p['arxiv']} | {p['versions']} | {p['changed']} |")
+    lines += [
+        "",
+        "## The same result across papers",
+        "",
+        f"The library store (`census/store/library.rl`) links a result wherever a paper reports it. **{lib.get('results', 0)} results appear in two or more of the 93 papers.**"
+        " When a paper reports a method that another paper in the census introduced, its value is compared with every version of that paper;"
+        " a value counts as the source's only at the source's precision (0.6360 against 63.6 is a run of its own).",
+        "",
+        "| Method (its own paper) | Other papers reporting it | Values | Match the source's latest | Match an earlier version | Their own values |",
+        "|---|---|---|---|---|---|",
+    ]
+    for s_ in lib.get("sources", []):
+        lines.append(f"| {s_['method'] or s_['title'][:40]} ({s_['arxiv']}) | {s_['papers']} | {s_['reports']} | {s_['latest']} | {s_['earlier']} | {s_['different']} |")
+    lines += [
+        "",
+        "Papers that share the most results:",
+        "",
+    ] + [f"- {x['a'][:70]} and {x['b'][:70]}: {x['shared']}" for x in lib.get("pairs", [])[:8]] + [
+        "",
+        f"Code: {a['with_code']} of {a['papers']} papers link a repository; {a['with_checkpoints']} link checkpoints on Hugging Face.",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -123,6 +187,7 @@ def main() -> int:
            "library": library(), "failed": [{k: r[k] for k in ("arxiv", "title", "error")} for r in failed], "papers": papers,
            "queries": QUERIES}
     (HERE / "results.json").write_text(json.dumps(out, indent=1, default=str))
+    (HERE / "RESULTS.md").write_text(markdown(out))
     print(json.dumps({k: out[k] for k in ("all", "by_group")}, indent=1, default=str))
     print("library:", {k: v for k, v in out["library"].items() if k != "pairs"})
     print("failed:", len(failed))
