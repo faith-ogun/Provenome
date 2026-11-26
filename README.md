@@ -31,8 +31,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.3.0-one_file_per_paper-018BFF" alt="Relate 1.3.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-36_passing-2ea043" alt="36 tests passing">
-  <img src="https://img.shields.io/badge/library-8_papers%2C_15.6_MB-DD611C" alt="Library of 8 papers, 15.6 MB">
+  <img src="https://img.shields.io/badge/tests-42_passing-2ea043" alt="42 tests passing">
+  <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
 </p>
@@ -104,7 +104,7 @@ No account, key or server is needed: the committed stores open offline, and addi
 
 ## Where the data lives
 
-The persistent Relate stores are in [`store/`](./store/), committed so you can open and query them without running anything else: eight papers, 9,137 nodes, 32,214 relationships and 6,593 numbers, 15.6 MB in all (counted on 25 November 2026).
+The persistent Relate stores are in [`store/`](./store/), committed so you can open and query them without running anything else: eight papers, 9,833 nodes, 33,331 relationships and 6,593 numbers, 16.8 MB in all (counted on 26 November 2026).
 
 | Paper | Versions | Numbers | Changed | Findings |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ The persistent Relate stores are in [`store/`](./store/), committed so you can o
 | Mamba (2312.00752) | 2 | 325 | 0 | 0 |
 | Reflexion (2303.11366) | 4 | 56 | 0 | 0 |
 
-Sources: arXiv metadata (CC0) and each version’s LaTeX source; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 29 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
+Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licence each paper’s authors chose on arXiv recorded in its store; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 29 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
 
 ## The journey
 

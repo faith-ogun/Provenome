@@ -50,28 +50,60 @@ def store_path(arxiv_id: str) -> Path:
     return STORE / f"{arxiv_id.replace('/', '_')}.rl"
 
 
+# Abbreviations a field defines in passing, and other people's models, datasets and tools: never a paper's own method.
+FIELD_TERMS = {
+    "MLP", "MLPS", "FID", "CIFAR", "IMAGENET", "GPT", "BERT", "LLM", "LLMS", "NLP", "SOTA", "RL", "GAN", "VAE", "CNN", "RNN",
+    "GNN", "GNNS", "VIT", "AUC", "MCC", "SNP", "SNPS", "DNA", "RNA", "NLI", "QA", "ASR", "OOD", "SSL", "MAE", "MSE", "DP", "NMF",
+    "NAS", "MCMC", "HTML", "ICL", "OT", "WL", "SSM", "SSMS", "CI", "CT", "MRI", "SDE", "SDES", "ODE", "ODES", "PDE", "PDES", "KV",
+    "MOE", "PEFT", "RLHF", "SFT", "MLM", "CLIP", "VQA", "RAG", "COT", "LORA", "SGD", "ADAM", "KL", "ELBO", "MDP", "MDPS", "POMDP",
+    "MARL", "IID", "NTK", "SVD", "PCA", "GP", "GPS", "BO", "VI", "EM", "SAT", "SMT", "API", "APIS", "GPU", "GPUS", "TPU", "FLOPS",
+    "IOU", "MAP", "PSNR", "SSIM", "LPIPS", "BLEU", "ROUGE", "WER", "AST", "GRN", "GRNS", "SCRNA", "TDA", "SDP", "QPU", "NERF",
+    "OPENAI", "LLAMA", "CHATGPT", "GPT-3", "GPT-4", "RELU", "GFLOWNETS", "GFLOWNET", "PYTORCH", "ROBERTA", "T5", "COCO",
+    "CUB-200-2011", "MNIST", "SVHN", "IMAGENET-1K", "LAION", "WIKITEXT", "HUGGINGFACE", "GITHUB", "ARXIV",
+    "WEISFEILER-LEHMAN", "GRNI", "CUDA", "CO3D", "OPENCL", "TRITON", "JAX", "NUMPY", "SCIPY",
+}
+_PROPOSE = re.compile(r"\b(?:we|our|this (?:paper|work))\b[^.]*\b(?:propose|introduce|present|develop|design|devise|call|dub|name|"
+                      r"term|coin|build|release|create|construct)|\b(?:called|named|dubbed|termed|coined)\b", re.I)
+
+
 def method_name(title: str, abstract: str) -> str | None:
-    """The paper's own method: a short name before the title's colon, else the coined name the abstract repeats."""
+    """The paper's own method: a short name before the title's colon, else a name the abstract gives its own
+    contribution. A name counts when the title uses it or the abstract introduces it ("we propose ... (DHVT)"),
+    and never when it is a field term the abstract only defines, such as "(DP)" or "(HTML)"."""
     head = title.split(":")[0].strip()
     # "HyenaDNA: ..." or "SWE-bench: ...": a single coined word before the colon is the method's name.
     if ":" in title and len(head.split()) == 1:
         return head
-    # A name the abstract defines in brackets, such as "(DHVT)" or "(Prime)": the last one that is not a field term.
-    common = {"MLP", "MLPS", "FID", "CIFAR", "IMAGENET", "GPT", "BERT", "LLM", "NLP", "SOTA", "RL", "GAN", "VAE", "CNN", "RNN",
-              "GNN", "VIT", "AUC", "MCC", "SNP", "SNPS", "DNA", "RNA", "NLI", "QA", "ASR", "OOD", "SSL", "MAE", "MSE"}
-    defined = [w for w in re.findall(r"\(([A-Z][A-Za-z0-9\-]{1,})\)", abstract)
-               if not (w.endswith("s") and w[:-1].isupper()) and w.upper() not in common]
-    if defined:
-        return defined[-1]
-    # Else a coined name with capitals inside it, such as "MDM-Prime", used at least twice.
-    coined = re.findall(r"\b[A-Z][A-Za-z0-9]*(?:[A-Z][A-Za-z0-9]*|-[A-Z][A-Za-z0-9]*)+\b", abstract)
-    counts = {w: coined.count(w) for w in set(coined)
-              if len(w) >= 3 and w.upper() not in common and not (w.endswith("s") and w[:-1].isupper())}
-    if counts and max(counts.values()) >= 2:
-        return max(counts, key=lambda w: (counts[w], len(w)))
+    title_words = {w.lower() for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-]*", title)}
+    sentences = re.split(r"(?<=[.!?])\s+", abstract)
+    plural = lambda w: w.endswith("s") and w[:-1].isupper()  # "LLMs", "GNNs"
+
+    def score(w: str, sentence: str) -> int:
+        if w.upper() in FIELD_TERMS or plural(w):
+            return -10
+        return (3 if w.lower() in title_words else 0) + (2 if _PROPOSE.search(sentence) else 0) + (1 if abstract.count(w) >= 2 else 0)
+
+    # Names the abstract defines in brackets, such as "(DHVT)" or "(Prime)": the best scored, the last on a tie.
+    best, pick = 0, None
+    for sentence in sentences:
+        for w in re.findall(r"\(([A-Z][A-Za-z0-9\-]{1,})\)", sentence):
+            sc = score(w, sentence)
+            if sc >= best:
+                best, pick = sc, w
+    if pick:
+        return pick
+    # Else a coined name with capitals inside it, such as "MDM-Prime" or "FastGen": used twice, introduced, or in the title.
+    best, pick = 0, None
+    for sentence in sentences:
+        for w in re.findall(r"\b[A-Z][A-Za-z0-9]*(?:[A-Z][A-Za-z0-9]*|-[A-Z][A-Za-z0-9]*)+\b", sentence):
+            sc = score(w, sentence) if len(w) >= 3 else -1
+            if sc >= 1 and (pick is None or sc > best or (sc == best and abstract.count(w) > abstract.count(pick))):
+                best, pick = sc, w
+    if pick:
+        return pick
     m = re.search(r"\b(?:we\s+(?:propose|present|introduce|call\s+it)|called|named|dubbed)\s+(?:the\s+|a\s+|an\s+)?"
                   r"([A-Z][\w\-]*[A-Z0-9][\w\-]*)", abstract)
-    return m.group(1) if m else None
+    return m.group(1) if m and m.group(1).upper() not in FIELD_TERMS else None
 
 
 def _terms(caption: str) -> list[str]:
@@ -204,7 +236,7 @@ def ingest(text: str, progress: Progress | None = None, store_dir: Path = STORE,
     say("claims", "done", f"{len(claims)} testable claims")
 
     say("code", "running", "")
-    repo_url = github.pick_repo(repo_urls, f"{meta.abstract} {meta.comments}", meta.title)
+    repo_url = github.pick_repo(repo_urls, f"{meta.abstract} {meta.comments}", meta.title, method)
     repo, commits, issues, readme = None, [], [], ""
     if repo_url:
         try:
@@ -212,6 +244,8 @@ def ingest(text: str, progress: Progress | None = None, store_dir: Path = STORE,
                 clone = github.clone(repo_url, cache)
             except RuntimeError:
                 moved = github.canonical(repo_url)
+                if moved == repo_url:
+                    moved = github.find_moved(repo_url) or repo_url  # an owner renamed without a redirect
                 if moved == repo_url:
                     raise
                 repo_url = moved

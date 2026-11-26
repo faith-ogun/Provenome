@@ -43,26 +43,75 @@ def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-def pick_repo(candidates: list[str], abstract: str, title: str) -> str | None:
+def exists(url: str) -> bool:
+    """Whether GitHub has this repository (one API call)."""
+    owner, name = url.split("github.com/")[1].split("/")[:2]
+    try:
+        r = httpx.get(f"https://api.github.com/repos/{owner}/{name}", follow_redirects=True, timeout=30,
+                      headers={"User-Agent": "paper-history/0.1 (research client)", **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
+                                                              if os.environ.get("GITHUB_TOKEN") else {})})
+        return r.status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def find_moved(url: str) -> str | None:
+    """A repository whose owner renamed their account without a redirect (noahshinn024/reflexion is now
+    noahshinn/reflexion): GitHub's search for the same name under an owner whose name starts the same way."""
+    owner, name = url.split("github.com/")[1].split("/")[:2]
+    stem = re.sub(r"[\d_\-]+$", "", owner).lower()
+    if len(stem) < 4:
+        return None
+    try:
+        r = httpx.get("https://api.github.com/search/repositories", params={"q": f"{name} in:name", "per_page": 30},
+                      timeout=30, headers={"User-Agent": "paper-history/0.1 (research client)",
+                                           **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get("GITHUB_TOKEN") else {})})
+        items = r.json().get("items", []) if r.status_code == 200 else []
+    except httpx.HTTPError:
+        return None
+    for it in items:
+        o = it["owner"]["login"].lower()
+        if it["name"].lower() == name.lower() and o != owner.lower() and (o.startswith(stem) or stem.startswith(o)):
+            return it["html_url"]
+    return None
+
+
+def pick_repo(candidates: list[str], abstract: str, title: str, method: str | None = None) -> str | None:
     """The paper's own repository among the GitHub links it mentions.
 
-    Order of preference: a link in the arXiv abstract; a repository whose name matches the
-    method name in the title; the most often mentioned link. Well-known library repositories
-    are never picked.
+    Order of preference: a GitHub link in the arXiv abstract or comments; a linked repository named after the
+    paper's method; the repository behind a project page in the abstract or comments
+    (ku-cvlab.github.io/DiffMatch is github.com/ku-cvlab/DiffMatch), when GitHub has it; the most often
+    mentioned link. Well-known library
+    repositories are never picked, and a paper that links many repositories without naming its own gets none.
     """
     urls = [u for u in (normalise(c) for c in candidates) if u]
     urls = [u for u in urls if u.split("github.com/")[1].lower() not in NOT_OURS]
     in_abstract = [u for u in (normalise(m.group(0)) for m in GH.finditer(abstract)) if u]
     if in_abstract:
         return in_abstract[0]
+    names = {n for n in (_squash(method or ""), _squash(title.split(":")[0]) if ":" in title else "") if len(n) >= 3}
+
+    def matches(u: str) -> bool:
+        repo = _squash(u.rsplit("/", 1)[1])
+        return any(n in repo or (len(repo) >= 4 and repo in n) for n in names)
+
+    # A linked repository named after the paper's method is its own.
+    for u in urls:
+        if matches(u):
+            return u
+    # Else a project page in the abstract or comments: its repository, if the paper's links include it or GitHub has it.
+    page = PAGES.search(abstract)
+    if page and page.group(2).rstrip("/.").lower() not in {"", "index.html"}:
+        guess = f"https://github.com/{page.group(1)}/{page.group(2).rstrip('/.')}"
+        same = [u for u in urls if u.lower() == guess.lower()]
+        if same:
+            return same[0]
+        if exists(guess):
+            return guess
     if not urls:
-        pages = PAGES.search(abstract) or next((m for c in candidates if (m := PAGES.search(c))), None)
+        pages = next((m for c in candidates if (m := PAGES.search(c))), None)
         return f"https://github.com/{pages.group(1)}/{pages.group(2).rstrip('/.')}" if pages else None
-    method = _squash(title.split(":")[0]) if ":" in title else ""
-    if method:
-        for u in urls:
-            if method and (method in _squash(u.rsplit("/", 1)[1]) or _squash(u.rsplit("/", 1)[1]) in method):
-                return u
     # A paper that links many repositories (datasets, tools, baselines) without naming its own: do not guess.
     if len(set(urls)) > 3:
         return None
