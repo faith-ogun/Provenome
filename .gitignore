@@ -17,6 +17,8 @@ venv/
 # Node
 node_modules/
 dist/
+# The built site IS committed, so judges need no Node: rebuild it with `npm --prefix web run build` after any change in web/.
+!/web/dist/
 
 # Rust
 target/
