@@ -1,5 +1,4 @@
 <!-- README open items (clear each line when done, delete the block when empty):
-- Built site: commit web/dist before submission so judges need no Node (dist/ is ignored today)
 - Video link: 1 to 2 minute demo, after filming
 - Devpost link: after submission (not before Faith says: the project gallery is public)
 -->
@@ -32,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.2.0-one_file_per_paper-018BFF" alt="Relate 1.2.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-30_passing-2ea043" alt="30 tests passing">
+  <img src="https://img.shields.io/badge/tests-31_passing-2ea043" alt="31 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_15.6_MB-DD611C" alt="Library of 8 papers, 15.6 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
@@ -74,7 +73,7 @@ On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds b
 
 | Layer | What |
 |---|---|
-| Site (`web/`) | Library, Add a paper, and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask. Shows the Cypher behind every panel. |
+| Site (`web/`) | Library, Add a paper, and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask, Explore. Shows the Cypher behind every panel; Explore draws the store’s schema and runs your own read-only Cypher on it. |
 | API (`provenome/api.py`) | Opens a paper’s store read-only for each request, runs Cypher, returns the answer with its queries. Runs ingestion jobs in the background. |
 | Agent (`provenome/ask.py`) | Optional. A language model with two tools, the store’s schema and a read-only Cypher query: Gemini 4 Neon on Google Cloud, or Claude Opus 5.5 with an Anthropic key. |
 | Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. |
@@ -87,7 +86,8 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 ## Setup and run
 
 ```bash
-# set up and serve the site and API on http://localhost:8000 (tested on Python 3.14 and Node 24)
+# set up and serve the site and API on http://localhost:8000; needs Python 3.11 or newer and no Node
+# (CI runs this on Linux and macOS with Python 3.11, 3.12 and 3.13 on every push)
 ./run.sh
 
 # add any arXiv paper from the command line (or use "Add a paper" in the site); LoRA takes about 9 seconds
