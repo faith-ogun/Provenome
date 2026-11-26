@@ -1,0 +1,52 @@
+# What a judge does, on every push: a fresh checkout, ./run.sh, the library on port 8000, and the tests.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    env:
+      # Raises GitHub's API limit for the HyenaDNA test, which reads the code's issues.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: The judge's command
+        run: |
+          PYTHON=python PORT=8000 ./run.sh > run.log 2>&1 &
+          for i in $(seq 1 180); do curl -sf -o /dev/null http://localhost:8000/api/papers && break; sleep 1; done
+          curl -sf http://localhost:8000/api/papers | python -c "import sys, json; n = len(json.load(sys.stdin)['papers']); print(n, 'papers'); assert n == 8"
+          curl -sf http://localhost:8000/papers/2306.15794/numbers | grep -q '<div id="root">'
+          curl -sf http://localhost:8000/api/papers/2306.15794 | python -c "import sys, json; c = json.load(sys.stdin)['counts']; print(c); assert c['changed'] == 70"
+      - name: Tests
+        run: .venv/bin/python -m pytest -q
+      - name: Server log
+        if: always()
+        run: cat run.log
+
+  site:
+    name: The committed site matches its source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - name: web/dist is up to date
+        run: |
+          git status --porcelain web/dist
+          test -z "$(git status --porcelain web/dist)" || { echo "Rebuild the site: npm --prefix web run build"; exit 1; }
