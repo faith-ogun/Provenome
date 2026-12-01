@@ -477,6 +477,34 @@ def model_route():
     return connected()
 
 
+def _answers_file(arxiv: str, local: bool = False) -> Path:
+    return STORE / "answers" / f"{arxiv.replace('/', '_')}{'.local' if local else ''}.json"
+
+
+@app.get("/api/papers/{arxiv}/answers")
+def answers(arxiv: str):
+    """Answers Ask gave earlier, each with the Cypher it ran: the committed ones (asked with
+    evals/save_answers.py) first, then any asked on this machine (git-ignored)."""
+    out = []
+    for local in (False, True):
+        f = _answers_file(arxiv, local)
+        if f.exists():
+            out += [dict(a, local=local) for a in json.loads(f.read_text())]
+    return {"answers": out}
+
+
+def _remember(arxiv: str, question: str, result: dict) -> None:
+    """Keep every answer with the queries behind it, on this machine only."""
+    if not result.get("answer"):
+        return
+    f = _answers_file(arxiv, local=True)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    kept = json.loads(f.read_text()) if f.exists() else []
+    kept.insert(0, {"question": question, "answer": result["answer"], "queries": result.get("queries", []),
+                    "model": result.get("model"), "asked": time.strftime("%Y-%m-%d", time.gmtime())})
+    f.write_text(json.dumps(kept[:50], indent=1))
+
+
 @app.post("/api/papers/{arxiv}/ask")
 def ask_paper(arxiv: str, body: Question):
     """Claude answers from the store with read-only Cypher; the queries it ran come back too."""
@@ -493,7 +521,9 @@ def ask_paper(arxiv: str, body: Question):
             raise HTTPException(429, f"This online copy answers {ASK_DAILY} questions a day, and today's are used up. "
                                      "Every other page works, and Ask runs without a limit on your own machine (./run.sh).")
         _asked["n"] += 1
-    return ask(path, _lock(path), q[:2000])
+    result = ask(path, _lock(path), q[:2000])
+    _remember(arxiv, q[:2000], result)
+    return result
 
 
 # ------------------------------------------------------------------ jobs

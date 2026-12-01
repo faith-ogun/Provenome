@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApi } from '../api';
-import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle } from 'lucide-react';
+import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle, History, ChevronDown } from 'lucide-react';
 
-type Answer = { answer?: string; error?: string; queries: string[]; model?: string };
+type Answer = { answer?: string; error?: string; queries: string[]; model?: string; asked?: string };
+type Saved = { question: string; answer: string; queries: string[]; model: string | null; asked: string; local: boolean };
 
 const SUGGESTED = [
   'Which numbers changed between the first and last version, and by how much?',
@@ -16,16 +17,22 @@ const SUGGESTED = [
 export function AskPage() {
   const { arxiv } = useParams();
   const route = useApi<{ route: string | null; name: string }>('/api/model');
+  const saved = useApi<{ answers: Saved[] }>(`/api/papers/${arxiv}/answers`);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [a, setA] = useState<Answer | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const go = async (question: string) => {
     if (!question.trim()) { setErr('Type a question first.'); return; }
-    setQ(question); setBusy(true); setA(null); setErr(null);
+    setQ(question); setA(null); setErr(null);
+    // With no model here, a question answered before shows that answer, with the Cypher it ran.
+    const before = saved.data?.answers.find((x) => x.question === question);
+    if (route.data && !route.data.route && before) { setA({ ...before, model: before.model ?? undefined }); return; }
+    setBusy(true);
     try {
       const r = await fetch(`/api/papers/${arxiv}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
       setA(await r.json());
+      saved.reload();
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -62,7 +69,7 @@ export function AskPage() {
       {a?.answer && (
         <section className="card card-pad answer-card">
           <div className="answer-text"><Formatted text={a.answer} /></div>
-          <p className="muted small">{a.queries.length} quer{a.queries.length === 1 ? 'y' : 'ies'} on the store · {a.model}</p>
+          <p className="muted small">{a.queries.length} quer{a.queries.length === 1 ? 'y' : 'ies'} on the store · {a.model}{a.asked ? ` · answered ${a.asked}` : ''}</p>
         </section>
       )}
       {a && a.queries.length > 0 && (
@@ -71,7 +78,33 @@ export function AskPage() {
           <div className="stack">{a.queries.map((x, i) => <pre key={i} className="query">{x}</pre>)}</div>
         </section>
       )}
+      {saved.data && saved.data.answers.length > 0 && (
+        <section className="card card-pad stack">
+          <div className="section-title"><h2><History size={20} style={{ verticalAlign: -3 }} /> Answered before</h2>
+            <span className="chip neutral">{saved.data.answers.length}</span></div>
+          {saved.data.answers.map((x, i) => <SavedAnswer key={i} x={x} />)}
+        </section>
+      )}
     </>
+  );
+}
+
+function SavedAnswer({ x }: { x: Saved }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="saved">
+      <button type="button" className="disclose" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="saved-q"><b>{x.question}</b>
+          <span className="muted small">{x.model ?? 'model'} · {x.asked} · {x.queries.length} quer{x.queries.length === 1 ? 'y' : 'ies'}{x.local ? ' · asked on this machine' : ''}</span></span>
+        <ChevronDown className={open ? 'open' : ''} />
+      </button>
+      {open && (
+        <div className="stack saved-body">
+          <div className="answer-text"><Formatted text={x.answer} /></div>
+          {x.queries.map((q, i) => <pre key={i} className="query">{q}</pre>)}
+        </div>
+      )}
+    </div>
   );
 }
 

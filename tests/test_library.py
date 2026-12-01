@@ -51,3 +51,15 @@ def test_search_then_traverse(tmp_path):
     assert fts_query("enhancers") == "enhancer*"
     assert {r["arxiv"] for r in rows} == {"2306.15794", "2403.03234"}
     assert any(r["arxiv"] == "2306.15794" and r["table"] == "4.1" and r["shared"] == 14 for r in rows)
+
+
+def test_ask_reads_the_library_store():
+    """Ask's third tool queries store/library.rl beside the paper's store, and its queries are shown as library ones."""
+    import json
+    import threading
+    from provenome.ask import _Session
+    from provenome.library import build
+    build(STORE)  # the library store beside the committed paper stores
+    s = _Session(STORE / "2306.15794.rl", threading.Lock())
+    out = json.loads(s.run_library("MATCH (r:Report {paper: '2306.15794'})<-[:SAME_RESULT]-(o:Report) RETURN count(o) AS n"))
+    assert out["rows"][0]["n"] > 0 and s.queries[-1].startswith("// library store")

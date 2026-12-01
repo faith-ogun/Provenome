@@ -11,6 +11,7 @@ import { AskPage } from './pages/Ask';
 import { ExplorePage } from './pages/Explore';
 import { AcrossPage } from './pages/Across';
 import { CensusPage } from './pages/Census';
+import { AbsPage } from './pages/Abs';
 
 export function App() {
   return (
@@ -20,6 +21,8 @@ export function App() {
         <Route path="/add" element={<AddPaperPage />} />
         <Route path="/across" element={<AcrossPage />} />
         <Route path="/census" element={<CensusPage />} />
+        <Route path="/abs/:id" element={<AbsPage />} />
+        <Route path="/pdf/:id" element={<AbsPage />} />
         <Route path="/across/explore" element={<ExplorePage store="library" />} />
         <Route path="/papers/:arxiv" element={<OverviewPage />} />
         <Route path="/papers/:arxiv/numbers" element={<NumbersPage />} />

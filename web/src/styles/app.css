@@ -635,3 +635,9 @@ table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .disclose svg.open { transform: rotate(180deg); }
 .disclose:focus-visible { outline: 3px solid color-mix(in srgb, var(--orange) 55%, transparent); border-radius: 8px; }
 @media (max-width: 900px) { .bar-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+.saved { border-top: 1px solid var(--line); padding-top: 12px; }
+.saved:first-of-type { border-top: 0; padding-top: 0; }
+.saved-q { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 17px; }
+.saved .disclose { width: 100%; box-sizing: border-box; }
+.saved-body { padding-top: 12px; }

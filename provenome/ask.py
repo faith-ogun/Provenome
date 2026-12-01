@@ -60,7 +60,16 @@ How to answer:
 - Commits, checkpoints and issues between two versions are candidates for why a number moved, never proven causes.
   Say "the authors do not say why" unless a Note or the paper itself gives a reason.
 - Give numbers with their version ("87.6 in v1, 91.3 in v2") and table ("Table 4.1").
-- Write plain British English, no em dashes, a short paragraph or a few bullet points."""
+- Write plain British English, no em dashes, a short paragraph or a few bullet points.
+
+Other papers: run_library_cypher queries the library store, which links the same result across every paper in the
+library. (:Report {{paper, slug, table, row, column, versions, values, scale}})-[:OF]->(:Result {{key, papers}});
+(:Report)-[:IN]->(:Paper {{arxiv, title, method}}); (:Report)-[:SAME_RESULT {{verdict, version}}]->(:Report) goes from
+another paper's report to the report of the paper that introduced the method, with verdict 'latest' (matches its
+latest version), 'earlier' (matches a value a later version changed) or 'different' (a value of its own); values are
+as printed, and scale is 100 when a fraction (0.904) is compared with a percentage (90.4). (:Table {{paper, number,
+caption}})-[:IN]->(:Paper). This paper's reports: MATCH (r:Report {{paper: '<its arXiv id>'}}). Use it when a question
+asks what other papers report."""
 
 
 def load_env() -> None:
@@ -123,10 +132,17 @@ class _Session:
     def __init__(self, path: Path, lock: threading.Lock):
         self.path, self.lock, self.queries = path, lock, []
 
-    def run(self, query: str) -> str:
-        self.queries.append(" ".join(query.split()))
+    def run_library(self, query: str) -> str:
+        """The same, on store/library.rl beside the paper's store."""
+        library = self.path.parent / "library.rl"
+        if not library.exists():
+            return json.dumps({"error": "There is no library store yet: it is built when the server starts."})
+        return self.run(query, library)
+
+    def run(self, query: str, store: Path | None = None) -> str:
+        self.queries.append(("// library store\n" if store else "") + " ".join(query.split()))
         try:
-            p = subprocess.run([sys.executable, "-m", "provenome.cypher", str(self.path)], input=query, cwd=ROOT,
+            p = subprocess.run([sys.executable, "-m", "provenome.cypher", str(store or self.path)], input=query, cwd=ROOT,
                                capture_output=True, text=True, timeout=QUERY_SECONDS)
         except subprocess.TimeoutExpired:
             return json.dumps({"error": f"The query ran longer than {QUERY_SECONDS} seconds and was stopped. "
@@ -179,8 +195,16 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> di
             """List the node labels, relationship types and property names actually present in this store."""
             return s.run(SCHEMA_QUERY)
 
+        def run_library_cypher(query: str) -> str:
+            """Run one read-only Cypher query on the library store, which links the same result across papers.
+
+            Args:
+                query: A Cypher query on Report, Result, Paper and Table nodes. Writes are refused.
+            """
+            return s.run_library(query)
+
         cfg = types.GenerateContentConfig(
-            system_instruction=SYSTEM + system_extra, tools=[run_cypher, get_schema],
+            system_instruction=SYSTEM + system_extra, tools=[run_cypher, get_schema, run_library_cypher],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
     r = None
     for attempt in range(5):
@@ -214,6 +238,8 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
     Returns {"answer", "queries", "model", "route"} or {"error", ...}.
     """
     s = _Session(path, lock or threading.Lock()) if path else None
+    if path:
+        system_extra = f"\nThis paper's arXiv id is {path.stem.replace('_', '/')}." + system_extra
     if provider() == "gemini":
         try:
             return _answer_gemini(question, s, system_extra)
@@ -245,9 +271,18 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
                 """List the node labels, relationship types and property names actually present in this store."""
                 return s.run(SCHEMA_QUERY)
 
+            @beta_tool
+            def run_library_cypher(query: str) -> str:
+                """Run one read-only Cypher query on the library store, which links the same result across papers.
+
+                Args:
+                    query: A Cypher query on Report, Result, Paper and Table nodes. Writes are refused.
+                """
+                return s.run_library(query)
+
             runner = c.beta.messages.tool_runner(
                 model=MODEL, max_tokens=16000, max_iterations=14, system=SYSTEM + system_extra,
-                tools=[run_cypher, get_schema], output_config={"effort": "medium"},
+                tools=[run_cypher, get_schema, run_library_cypher], output_config={"effort": "medium"},
                 messages=[{"role": "user", "content": question}], **extra,
             )
             final = runner.until_done()
