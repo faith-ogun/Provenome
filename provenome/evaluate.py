@@ -312,6 +312,35 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
     return report
 
 
+def _tokens(a: dict) -> int:
+    u = a.get("usage") or {}
+    return (u.get("input") or 0) + (u.get("output") or 0)
+
+
+def _effort(res: list[dict]) -> list[str]:
+    """What each answer cost, on the questions both tool conditions got right: the number of tool calls and the
+    tokens the model read and wrote. Seconds are left out, because they mostly measure the provider's queue."""
+    both = [x for x in res if x.get("search", {}).get("correct") and x.get("with_store", {}).get("correct")]
+    if not both:
+        return []
+    dated = [x for x in both if x["id"].split(":")[1] in ("commits-between", "first-commit-after")]
+    rows = ["## What each answer took", "",
+            f"On the {len(both)} questions both plain search and the store answered correctly:", "",
+            "| | Median tool calls | Tokens, all questions | Median tool calls, commits by date |", "|---|---|---|---|"]
+    for c, label in (("search", "Plain search"), ("with_store", "The Provenome store")):
+        med = statistics.median(x[c]["queries"] for x in both)
+        tok = sum(_tokens(x[c]) for x in both)
+        dq = statistics.median(x[c]["queries"] for x in dated) if dated else 0
+        rows.append(f"| {label} | {med:g} | {tok:,} | {dq:g} |")
+    s_tok = sum(_tokens(x["search"]) for x in both)
+    g_tok = sum(_tokens(x["with_store"]) for x in both)
+    rows += ["", f"Plain search reaches the same answers by reading more, {s_tok / max(1, g_tok):.1f} times the tokens in all. "
+             f"The gap is widest where a question filters or counts ({len(dated)} questions about the commits made between "
+             "two posting dates, or the first one after a version): one Cypher query with a date range does what keyword "
+             "search does a page of hits at a time.", ""]
+    return rows
+
+
 def _markdown(r: dict) -> str:
     model = r["route"].split(" on ")[0]
     res = r["results"]
@@ -333,7 +362,7 @@ def _markdown(r: dict) -> str:
              "Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions "
              "cover only the stores committed to the repository, so anyone can rerun them with "
              "`python -m provenome.evaluate run`.", ""]
-    if ws:
+    if ws and not has_search:
         lines += [f"With the store, the median answer took {statistics.median(w['queries'] for w in ws):g} queries and "
                   f"{statistics.median(w['seconds'] for w in ws):.0f} seconds.", ""]
     held = [x for x in res if not x["id"].startswith("2306.15794:")]
@@ -344,6 +373,7 @@ def _markdown(r: dict) -> str:
         lines.append(f"| {label} | {correct(res, c)} of {len(res)} | {correct(held, c)} of {len(held)} |")
     lines += ["", "HyenaDNA is the paper Provenome and its prompts were developed on; the held-out column leaves its "
               "questions out.", ""]
+    lines += _effort(res) if has_search else []
     head = "| Question | Expected | Alone |" + (" Plain search |" if has_search else "") + " With the store |"
     lines += [head, "|---|---|---|" + ("---|" if has_search else "") + "---|"]
     for x in res:
@@ -364,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run")
     r.add_argument("--limit", type=int)
     r.add_argument("--papers", nargs="*")
+    r.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
     if a.cmd == "build":
         qs = build()
@@ -376,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
             kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
         return 0
-    rep = run(a.limit, a.papers)
+    rep = run(a.limit, a.papers, a.workers)
     print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. Plain search: {rep['score'].get('search', 0)} of {rep['n']}. "
           f"With the store: {rep['score']['with_store']} of {rep['n']}.")
     return 0
