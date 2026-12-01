@@ -19,7 +19,8 @@ from pathlib import Path
 
 import relate
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -32,6 +33,8 @@ from .sources.arxiv import parse_id
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
 app = FastAPI(title="Provenome", docs_url="/api/docs", openapi_url="/api/openapi.json")
+# Compressed, a store's load script and Relate's WebAssembly engine are about a third of their size.
+app.add_middleware(GZipMiddleware, minimum_size=2000)
 # The hosted copy (Cloud Run, PROVENOME_HOSTED=1) asks search engines to stay away and caps Ask per day,
 # so a public link cannot run up the model's bill. Locally neither applies.
 HOSTED = os.environ.get("PROVENOME_HOSTED") == "1"
@@ -468,6 +471,24 @@ def schema(arxiv: str):
     return {"file": f"store/{s.path.name}", "bytes": s.path.stat().st_size,
             "nodes": sum(r["n"] for r in labels), "relationships": sum(r["n"] for r in links),
             "labels": labels, "links": links, "examples": examples(arxiv), "cypher": s.cypher}
+
+
+_snapshots: dict[str, tuple[tuple, bytes]] = {}
+
+
+@app.get("/api/papers/{arxiv}/snapshot")
+def snapshot(arxiv: str):
+    """The store as a load script for Relate's WebAssembly build (provenome/snapshot.py), so the Explore page can load
+    the same graph into the browser tab and run queries there. Kept until the store's file changes."""
+    from .snapshot import build
+    path = _path(arxiv)
+    st = path.stat()
+    key = (st.st_mtime_ns, st.st_size)
+    cached = _snapshots.get(str(path))
+    if not cached or cached[0] != key:
+        with _lock(path):
+            cached = _snapshots[str(path)] = (key, json.dumps(build(path)).encode())
+    return Response(cached[1], media_type="application/json")
 
 
 class Query(BaseModel):

@@ -3,9 +3,10 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import {
   Play, Network, TerminalSquare, ListTree, Code2, ArrowRightLeft, EyeOff, ShieldAlert, GitCommitHorizontal,
-  Quote, Layers, Share2, FlaskConical, Check, CircleAlert, Lock,
+  Quote, Layers, Share2, FlaskConical, Check, CircleAlert, Lock, Server, AppWindow, Cpu, PencilLine, RotateCcw,
 } from 'lucide-react';
 import { useApi } from '../api';
+import { loadInTab, queryInTab, resetInTab, onStop, type Loaded } from '../relate/tab';
 import { SchemaView, look, type SchemaLabel, type SchemaLink } from '../components/SchemaView';
 import { Tile } from '../components/kinds';
 
@@ -14,7 +15,12 @@ type Schema = {
   file: string; bytes: number; nodes: number; relationships: number;
   labels: SchemaLabel[]; links: SchemaLink[]; examples: Example[]; cypher: string[];
 };
-type Result = { rows?: Record<string, unknown>[]; columns?: string[]; total_rows?: number; ms?: number; error?: string };
+type Where = 'server' | 'tab';
+type Result = { rows?: Record<string, unknown>[]; columns?: string[]; total_rows?: number; ms?: number; error?: string; writes?: Record<string, number>; where?: Where };
+type TabState = { status: 'idle' | 'loading' | 'ready' | 'failed'; done?: number; total?: number; loaded?: Loaded; error?: string };
+
+const WHERE_KEY = 'provenome.explore.where';
+const savedWhere = (): Where => { try { return localStorage.getItem(WHERE_KEY) === 'tab' ? 'tab' : 'server'; } catch { return 'server'; } };
 
 const EX_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
   changed: { icon: ArrowRightLeft, color: 'moved' },
@@ -40,18 +46,60 @@ export function ExplorePage({ store }: { store?: string }) {
   const [result, setResult] = useState<Result | null>(null);
   const [running, setRunning] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [where, setWhere] = useState<Where>(savedWhere);
+  const [tab, setTab] = useState<TabState>({ status: 'idle' });
   const consoleRef = useRef<HTMLElement>(null);
 
-  const run = async (q: string) => {
+  // A new store, or the worker stopped: the tab's copy has to load again.
+  useEffect(() => setTab({ status: 'idle' }), [arxiv]);
+  useEffect(() => onStop(() => setTab((t) => (t.status === 'failed' ? t : { status: 'idle' }))), []);
+
+  const inTab = async (q: string): Promise<Result> => {
+    if (!arxiv) return { error: 'No store' };
+    try {
+      const loaded = await loadInTab(arxiv, (p) => setTab({ status: 'loading', ...p }));
+      setTab({ status: 'ready', loaded });
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      setTab({ status: 'failed', error });
+      return { error };
+    }
+    return queryInTab(arxiv, q);
+  };
+
+  const onServer = async (q: string): Promise<Result> => {
+    const r = await fetch(`/api/papers/${arxiv}/query`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cypher: q }) });
+    return r.ok ? r.json() : { error: (await r.json().catch(() => null))?.detail ?? `${r.status} ${r.statusText}` };
+  };
+
+  const run = async (q: string, w: Where = where) => {
     if (!q.trim()) return;
     setRunning(true);
     try {
-      const r = await fetch(`/api/papers/${arxiv}/query`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cypher: q }) });
-      setResult(r.ok ? await r.json() : { error: (await r.json().catch(() => null))?.detail ?? `${r.status} ${r.statusText}` });
+      setResult({ ...(await (w === 'tab' ? inTab(q) : onServer(q))), where: w });
     } catch (e) {
-      setResult({ error: String(e) });
+      setResult({ error: e instanceof Error ? e.message : String(e), where: w });
     } finally {
       setRunning(false);
+    }
+  };
+
+  const choose = (w: Where) => {
+    setWhere(w);
+    try { localStorage.setItem(WHERE_KEY, w); } catch { /* the choice just is not remembered */ }
+    run(query, w);
+  };
+
+  // Drop the tab's changed copy and load the file again (the query in the box is not run again: it was the write).
+  const reload = async () => {
+    if (!arxiv) return;
+    setResult(null);
+    await resetInTab(arxiv);
+    setTab({ status: 'idle' });
+    try {
+      setTab({ status: 'ready', loaded: await loadInTab(arxiv, (p) => setTab({ status: 'loading', ...p })) });
+    } catch (e) {
+      setTab({ status: 'failed', error: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -104,7 +152,13 @@ export function ExplorePage({ store }: { store?: string }) {
       <section className="card card-pad console" ref={consoleRef}>
         <div className="section-title">
           <h2><TerminalSquare size={20} style={{ verticalAlign: -3 }} /> Query it</h2>
-          <span className="chip ok"><Lock />Read-only connection</span>
+          <div className="where-bar">
+            <WhereStatus where={where} tab={tab} />
+            <div className="seg" role="group" aria-label="Where the query runs">
+              <button type="button" aria-pressed={where === 'server'} onClick={() => choose('server')}><Server />Server <span className="sub">Python</span></button>
+              <button type="button" aria-pressed={where === 'tab'} onClick={() => choose('tab')}><AppWindow />This tab <span className="sub">WebAssembly</span></button>
+            </div>
+          </div>
         </div>
         <div className="console-grid">
           <nav className="examples" aria-label="Example queries">
@@ -128,7 +182,7 @@ export function ExplorePage({ store }: { store?: string }) {
                 <button type="button" className="btn primary" onClick={() => run(query)} disabled={running}><Play />{running ? 'Running…' : 'Run'}</button>
               </div>
             </div>
-            <ResultView result={result} expected={data.examples.find((e) => e.title === picked)?.answer} />
+            <ResultView result={result} expected={data.examples.find((e) => e.title === picked)?.answer} onReload={reload} />
           </div>
         </div>
       </section>
@@ -151,10 +205,27 @@ export function ExplorePage({ store }: { store?: string }) {
             })}
           </div>
         </section>
-        <section className="card card-pad stack">
-          <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in Python</h2></div>
-          <p className="muted">From the repository’s root, with <code>pip install relate-db==1.4.0</code>:</p>
-          <pre className="query">{`import relate
+        {where === 'tab' ? (
+          <section className="card card-pad stack">
+            <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in a web page</h2></div>
+            <p className="muted">With <code>npm install @relate/relate-wasm@1.4.0</code>. The browser build holds a graph in memory, so the page loads the store from its load script, <code className="path">/api/papers/{arxiv}/snapshot</code>, made from <code className="path">{data.file}</code>:</p>
+            <pre className="query">{`import init, { RelateDb } from "@relate/relate-wasm";
+
+await init();
+const db = new RelateDb();
+const snapshot = await (await fetch("/api/papers/${arxiv}/snapshot")).json();
+for (const step of snapshot.steps) db.execute(step.cypher, step.params ?? null);
+
+const query = \`
+${query.trim()}
+\`;
+const { rows } = JSON.parse(db.execute(query, null));`}</pre>
+          </section>
+        ) : (
+          <section className="card card-pad stack">
+            <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in Python</h2></div>
+            <p className="muted">From the repository’s root, with <code>pip install relate-db==1.4.0</code>:</p>
+            <pre className="query">{`import relate
 
 conn = relate.connect("${data.file}", read_only=True)
 query = """
@@ -162,7 +233,8 @@ ${query.trim()}
 """
 for row in conn.execute(query):
     print(dict(row))`}</pre>
-        </section>
+          </section>
+        )}
       </div>
     </>
   );
@@ -178,7 +250,29 @@ function ExampleButton({ e, active, onClick }: { e: Example; active: boolean; on
   );
 }
 
-function ResultView({ result, expected }: { result: Result | null; expected?: unknown }) {
+/** Which engine answers, and what the tab's copy holds. */
+function WhereStatus({ where, tab }: { where: Where; tab: TabState }) {
+  if (where === 'server') return <span className="chip ok"><Lock />Read-only connection</span>;
+  if (tab.status === 'failed') return <span className="chip fail"><CircleAlert />Could not load</span>;
+  if (tab.status === 'ready' && tab.loaded) {
+    const t = tab.loaded.ms < 1000 ? `${tab.loaded.ms} ms` : `${(tab.loaded.ms / 1000).toFixed(1)} s`;
+    return <span className="chip brand" title={`${n(tab.loaded.nodes)} nodes and ${n(tab.loaded.relationships)} relationships in Relate 1.4.0 (WebAssembly)`}><Cpu />Loaded into this tab in {t}</span>;
+  }
+  if (tab.status === 'loading' && tab.total) {
+    return <span className="chip brand"><Cpu />Loading into this tab: {Math.round(((tab.done ?? 0) / tab.total) * 100)}%</span>;
+  }
+  return <span className="chip brand"><Cpu />Relate 1.4.0 in this tab</span>;
+}
+
+const WRITES: Record<string, [string, string]> = {
+  nodes_created: ['node created', 'nodes created'], nodes_deleted: ['node deleted', 'nodes deleted'],
+  relationships_created: ['relationship created', 'relationships created'], relationships_deleted: ['relationship deleted', 'relationships deleted'],
+  properties_set: ['property set', 'properties set'], labels_added: ['label added', 'labels added'], labels_removed: ['label removed', 'labels removed'],
+};
+const describeWrites = (w: Record<string, number>) =>
+  Object.entries(w).map(([k, v]) => `${n(v)} ${(WRITES[k] ?? [k.replace(/_/g, ' '), k.replace(/_/g, ' ')])[v === 1 ? 0 : 1]}`).join(', ');
+
+function ResultView({ result, expected, onReload }: { result: Result | null; expected?: unknown; onReload: () => void }) {
   if (!result) return null;
   if (result.error) {
     return <div className="q-error"><CircleAlert /><pre>{result.error}</pre></div>;
@@ -188,7 +282,9 @@ function ResultView({ result, expected }: { result: Result | null; expected?: un
     <div className="stack">
       <div className="q-meta">
         <span className="chip neutral">{result.total_rows === rows.length ? `${n(rows.length)} row${rows.length === 1 ? '' : 's'}` : `First ${n(rows.length)} of ${n(result.total_rows ?? 0)} rows`}</span>
-        <span className="chip neutral">{result.ms} ms</span>
+        <span className="chip neutral">{result.where === 'tab' ? <Cpu /> : <Server />}{result.ms} ms {result.where === 'tab' ? 'in this tab' : 'on the server'}</span>
+        {result.writes && <span className="chip moved"><PencilLine />{describeWrites(result.writes)} in this tab’s copy</span>}
+        {result.writes && <button type="button" className="btn ghost small-btn" onClick={onReload}><RotateCcw />Load the file again</button>}
         {expected !== undefined && <span className="chip ok"><Check />Expected answer: {Array.isArray(expected) ? expected.join(', ') : String(expected)}</span>}
       </div>
       {rows.length === 0 ? <p className="muted">No rows.</p> : (

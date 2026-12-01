@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.4.0-one_file_per_paper-018BFF" alt="Relate 1.4.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-55_passing-2ea043" alt="55 tests passing">
+  <img src="https://img.shields.io/badge/tests-76_passing-2ea043" alt="76 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
@@ -60,7 +60,7 @@ On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds b
 
 ## What moves on the screen
 
-"Add a paper" shows the nine stages ticking off live, each with what it found ("368 numbers in 16 tables; 70 changed between versions"). The Numbers page draws each table as the paper printed it; changed cells carry their earlier value struck through, and the switch at the top redraws the whole site as of any version. Clicking a cell opens its history: a card per version, the hidden draft if there is one, the rebuild if someone attached one, the checks that fire on it, and a Graph tab that draws its neighbourhood in the store. Across papers lists every result that two papers share, with a search over every table in the library, and Explore draws a store’s schema and runs your own read-only Cypher on it. Ask answers in plain words and lists, under each answer, the numbers its queries read; a number’s panel lists the answers that read it.
+"Add a paper" shows the nine stages ticking off live, each with what it found ("368 numbers in 16 tables; 70 changed between versions"). The Numbers page draws each table as the paper printed it; changed cells carry their earlier value struck through, and the switch at the top redraws the whole site as of any version. Clicking a cell opens its history: a card per version, the hidden draft if there is one, the rebuild if someone attached one, the checks that fire on it, and a Graph tab that draws its neighbourhood in the store. Across papers lists every result that two papers share, with a search over every table in the library, and Explore draws a store’s schema and runs your own Cypher on it, on the server or, with This tab, in Relate’s WebAssembly build inside the page. Ask answers in plain words and lists, under each answer, the numbers its queries read; a number’s panel lists the answers that read it.
 
 ## What it found in 93 papers
 
@@ -72,10 +72,10 @@ Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 D
 
 ## How it uses Relate
 
-- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`, and `store/library.rl` links them; it is rebuilt from the paper stores in under a second when the server starts or a paper is added. `store/ledger.rl` keeps every answer Ask has given, rebuilt from `store/answers/` the same way.
+- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`, and `store/library.rl` links them; it is rebuilt from the paper stores in under a second when the server starts or a paper is added. `store/ledger.rl` keeps every answer Ask has given, rebuilt from `store/answers/` the same way. Explore also runs Relate’s browser build (`@relate/relate-wasm` 1.4.0), which holds a graph in memory, so the page replays a load script exported from the store (`provenome/snapshot.py`); HyenaDNA’s store loads in about a second.
 - **Why this mode:** a paper’s whole history fits in one file you can commit, email to a co-reviewer or attach to a review. It opens in milliseconds with no server, the site and the agent open it read-only, and the pipeline writes a fresh file and renames it into place, which respects Relate’s one-writer rule.
 - **What the graph models:** `Paper`, `Version`, `Table`, `Number`, `Claim`, `Check`, `Repo`, `Commit`, `File`, `Issue`, `Checkpoint`, `Revision`, `Rebuild` and `Note`, joined by `VALUE_IN` and `DRAFT_IN` (a number’s printed and hidden values per version), `OF`, `IN`, `CITES`, `FLAGS`, `TOUCHES`, `MENTIONS`, `REVISION`, `REBUILDS` and `ABOUT`. The question only a traversal answers: for this number, which versions disagree, which commits and checkpoint revisions fall between them, which issues name its table, and which claims rest on that table. That is four hops with a time filter on every one. The library store adds `Result`, `Report`, `Name` and `Table` nodes: each paper’s value for the same result is a `Report` `OF` that `Result`, and `SAME_RESULT {verdict}` compares another paper’s report with every version of the paper that introduced the method. The ledger store holds each answer: `Answer` `RAN` `Query` `READ` `Number`, each number with its value `VALUE_IN` every version, and `AS_OF` the version that was current when the question was asked. So one query lists the answers given before a version that changed a number they read: the answers to ask again.
-- **Relate features in use:** Cypher with `UNWIND` batches, `EXISTS` subqueries and `UNION`; a full-text (BM25) index over every table’s caption and row and column names, searched and then traversed in one statement (`SEARCH t IN (FULLTEXT INDEX table_text FOR $text LIMIT 25)`, then `MATCH (t)-[:IN]->(p:Paper)`); the schema procedures behind the Explore page; uniqueness constraints and an index on commit dates; read-only connections, which the engine enforces, so the agent’s write attempts are refused by Relate itself.
+- **Relate features in use:** Cypher with `UNWIND` batches, `EXISTS` subqueries and `UNION`; a full-text (BM25) index over every table’s caption and row and column names, searched and then traversed in one statement (`SEARCH t IN (FULLTEXT INDEX table_text FOR $text LIMIT 25)`, then `MATCH (t)-[:IN]->(p:Paper)`); the schema procedures behind the Explore page; uniqueness constraints and an index on commit dates; read-only connections, which the engine enforces, so the agent’s write attempts are refused by Relate itself; and the WebAssembly build in the page, checked against Python on every push: 136 queries return the same rows in the same order in both (`tests/test_browser.py`).
 
 <p align="center">
   <img src="assets/readme/schema.png" width="88%" alt="The schema of HyenaDNA's store as the Explore page draws it: 14 labels and 14 relationship types with their counts. Paper, Version, Claim and Check across the top; Table, Number (368) and Rebuild in the middle, with OF 368 from Number to Table and VALUE_IN 538 and DRAFT_IN 32 from Number to Version; Note between; Repo, Issue (76), Commit (44), Checkpoint (7), File and Revision along the bottom, with MENTIONS 341 from Issue to Table and TOUCHES 118 from Commit to File.">
@@ -85,10 +85,10 @@ Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 D
 
 | Layer | What |
 |---|---|
-| Site (`web/`) | Library, Add a paper, Across papers (the same result in every paper that reports it), Census (what Provenome found across 93 papers, `census/RESULTS.md`), Ledger (every Ask answer and the numbers it read), and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask, Explore. Shows the Cypher behind every panel; Explore draws the store’s schema and runs your own read-only Cypher on it. |
+| Site (`web/`) | Library, Add a paper, Across papers (the same result in every paper that reports it), Census (what Provenome found across 93 papers, `census/RESULTS.md`), Ledger (every Ask answer and the numbers it read), and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask, Explore. Shows the Cypher behind every panel; Explore draws the store’s schema and runs your own Cypher on it, on the server (read-only) or in the tab (Relate’s WebAssembly build in a web worker). |
 | API (`provenome/api.py`) | Opens a paper’s store read-only for each request, runs Cypher, returns the answer with its queries. Runs ingestion jobs in the background. |
 | Agent (`provenome/ask.py`) | Optional. A language model with read-only Cypher on the paper’s store and the library store: Gemini 4 Neon on Google Cloud, or Claude Opus 5.5 with an Anthropic key. Every answer goes into the ledger store with its queries and the numbers they read. |
-| Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. |
+| Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. The same graph loads into Relate’s WebAssembly build in the browser. |
 | Pipeline (`provenome/`) | Reads arXiv, the LaTeX source, git, GitHub and Hugging Face; matches numbers across versions; runs the checks; writes the store. |
 
 Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matches and checks, and it is the only thing that writes. Relate holds the result. The API and the site read it, and every panel shows the query it ran. The agent sits beside the site, reads the same store through the same read-only door, and returns its queries with its answer so you can check them.
@@ -163,14 +163,16 @@ provenome/          the pipeline, the checks, the Relate writer, the API and the
   align.py          each number matched across versions
   library.py        store/library.rl: the same result across papers, and full-text search
   ledger.py         store/ledger.rl: every Ask answer, its queries and the numbers they read
+  snapshot.py       a store as a load script for Relate’s WebAssembly build in the browser
   mcp_server.py     the library for AI agents over MCP (./mcp.sh starts it)
   check.py          a draft checked before posting: changes since arXiv, and the checks
 web/                the site: React, TypeScript, Vite (web/dist, the built site, is committed)
+  src/relate/       Relate’s WebAssembly build in a web worker, for Explore’s This tab
 store/              one Relate store per paper, committed for judges
   attachments/      rebuilds and hand-checked notes, each with its source
 evals/              questions about the papers, with the Cypher behind each answer
 census/             the 93-paper census: the paper list, the scripts and the results
-tests/              the store, API, library and census, the table reader, and the HyenaDNA scorecard
+tests/              the store, API, library and census, the table reader, the browser build, and the HyenaDNA scorecard
 docs/SPEC.md        the build spec
 run.sh              one command: set up and serve on port 8000
 Dockerfile, deploy/  the hosted copy: Cloud Run behind Firebase Hosting
@@ -181,7 +183,7 @@ assets/readme/      the logo, the GIF and the schema figure above
 
 | Layer | Technology |
 |---|---|
-| Graph | Relate by Neo4j 1.4.0, single-file stores, Cypher |
+| Graph | Relate by Neo4j 1.4.0, single-file stores, Cypher; `@relate/relate-wasm` 1.4.0 in the browser |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
 | Site | React 18, TypeScript, Vite, lucide icons, Figtree |
 | Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
