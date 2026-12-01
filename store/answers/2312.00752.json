@@ -1,0 +1,80 @@
+[
+ {
+  "question": "Which numbers changed between the first and last version, and by how much?",
+  "answer": "The store does not hold the data needed to answer this. Although the paper (*Mamba: Linear-Time Sequence Modeling with Selective State Spaces*, arXiv:2312.00752) has two versions recorded, `v1` (2023-12-01) was only available as a PDF and has 0 tables and 0 numbers extracted in the store. All 10 tables and 325 numbers in the store are recorded only for `v2` (2024-05-31, from TeX source), so none are flagged as changed and no comparison between `v1` and `v2` is possible from the graph.",
+  "queries": [
+   "MATCH (v:Version) RETURN v.name AS name, v.n AS n, v.date AS date ORDER BY v.n",
+   "MATCH (num:Number)-[:OF]->(t:Table) WHERE num.changed = true OPTIONAL MATCH (num)-[vi:VALUE_IN]->(v:Version) OPTIONAL MATCH (t)-[tin:IN]->(v) RETURN num.id AS id, num.row AS row, num.column AS col, num.ours AS ours, num.first AS first, num.last AS last, t.key AS tkey, t.number AS tnum, v.name AS ver, v.n AS vn, vi.value AS val, vi.text AS val_text, tin.number AS ver_tnum ORDER BY t.key, num.id, v.n",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (num:Number)-[vi1:VALUE_IN]->(v1:Version {n: 1}), (num)-[vi2:VALUE_IN]->(v2:Version {n: 2}) WHERE vi1.value <> vi2.value OR vi1.text <> vi2.text OPTIONAL MATCH (num)-[:OF]->(t:Table) OPTIONAL MATCH (t)-[t1:IN]->(v1) OPTIONAL MATCH (t)-[t2:IN]->(v2) RETURN num.id AS id, num.row AS row, num.column AS col, num.changed AS changed, t.key AS tkey, t1.number AS t1num, t2.number AS t2num, vi1.value AS v1_val, vi1.text AS v1_text, vi2.value AS v2_val, vi2.text AS v2_text ORDER BY t.key, num.row, num.column",
+   "MATCH (p:Paper) RETURN p.title AS title, p.arxiv AS arxiv, p.comments AS comments",
+   "MATCH (n:Number) RETURN count(n) AS total, sum(CASE WHEN n.changed THEN 1 ELSE 0 END) AS changed_count, collect(DISTINCT n.changed) AS changed_vals, collect(DISTINCT n.versions) AS versions_vals",
+   "MATCH (t:Table)-[r:IN]->(v:Version) RETURN t.key AS key, t.number AS tnum, v.name AS ver, r.number AS rnum, r.rows AS rows, r.caption AS caption ORDER BY t.key, v.n",
+   "MATCH (v:Version) RETURN v.name AS name, v.n AS n, v.date AS date, v.source AS source, v.size AS size, v.tables AS tables, v.abstract AS abstract ORDER BY v.n",
+   "MATCH (v:Version {name: 'v1'})-[r]-(x) RETURN type(r) AS rel, labels(x) AS labels, count(x) AS cnt",
+   "MATCH (n:Number)-[r:VALUE_IN]->(v:Version) RETURN v.name AS ver, count(r) AS cnt",
+   "MATCH (n:Number) WHERE n.first <> n.last RETURN count(n) AS diff_first_last",
+   "MATCH (i:Issue) WHERE toLower(i.title) CONTAINS 'table' OR toLower(i.title) CONTAINS 'v1' OR toLower(i.title) CONTAINS 'v2' OR toLower(i.title) CONTAINS 'paper' OR toLower(i.excerpt) CONTAINS 'v2' RETURN i.number AS num, i.title AS title, i.state AS state, i.created AS created, i.excerpt AS excerpt LIMIT 20",
+   "MATCH (i:Issue)-[r:MENTIONS]->(t:Table) RETURN i.number AS num, i.title AS title, t.key AS tkey, t.number AS tnum, r.how AS how",
+   "MATCH (n:Number) WHERE n.has_draft = true RETURN count(n) AS draft_count"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 38.6
+ },
+ {
+  "question": "Is there a draft value hidden in the LaTeX source that differs from the printed one?",
+  "answer": "No. The store records no hidden draft values in the LaTeX source for *Mamba: Linear-Time Sequence Modeling with Selective State Spaces* (arXiv:2312.00752):\n\n- There are no `DRAFT_IN` relationships in the graph, and none of the 325 recorded `Number` nodes have `has_draft` set to true.\n- All 10 parsed tables (from the v2 LaTeX source; v1 was ingested as a PDF with no parsed tables) are marked as printed (`printed = true`).\n- There are no `Check` or `Note` entries flagging any draft or commented-out LaTeX value that differs from a printed one.",
+  "queries": [
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[val:VALUE_IN]->(v) OPTIONAL MATCH (n)-[:OF]->(t:Table)-[inRel:IN]->(v) RETURN n.id, n.row, n.column, n.has_draft, t.key, inRel.number AS table_num, v.name AS version, d.value AS draft_val, d.text AS draft_text, d.file AS draft_file, val.value AS printed_val, val.text AS printed_text ORDER BY v.n, table_num, n.row, n.column",
+   "MATCH (n:Number) WHERE n.has_draft = true RETURN count(n) AS has_draft_count",
+   "MATCH (c:Check) WHERE toLower(c.kind) CONTAINS 'draft' OR toLower(c.title) CONTAINS 'draft' OR toLower(c.detail) CONTAINS 'draft' RETURN c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (c:Check) RETURN DISTINCT c.kind, count(c) AS cnt",
+   "MATCH (n:Note) RETURN n.title, n.text, n.source, n.author",
+   "MATCH (p:Paper) RETURN p.title, p.arxiv, p.method",
+   "MATCH (v:Version) RETURN v.name, v.n, v.date, v.source, v.tables ORDER BY v.n",
+   "MATCH (t:Table) RETURN t.key, t.number, t.printed, t.file, t.caption",
+   "MATCH (n:Number) RETURN count(n) AS total_numbers, sum(CASE WHEN n.has_draft THEN 1 ELSE 0 END) AS with_draft, sum(CASE WHEN n.has_draft IS NULL THEN 1 ELSE 0 END) AS null_draft",
+   "MATCH (n:Number)-[val:VALUE_IN]->(v:Version) WHERE val.raw CONTAINS '%' OR val.raw CONTAINS 'draft' RETURN n.id, n.row, n.column, v.name, val.value, val.text, val.raw LIMIT 20",
+   "MATCH (n:Number)-[val:VALUE_IN]->(v:Version) WHERE val.raw IS NOT NULL AND val.raw <> val.text RETURN n.id, n.table, n.row, n.column, v.name, val.value, val.text, val.raw LIMIT 50",
+   "MATCH (i:Issue) WHERE toLower(i.title) CONTAINS 'draft' OR toLower(i.title) CONTAINS 'latex' OR toLower(i.title) CONTAINS 'table' RETURN i.number, i.title, i.excerpt"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 68.4
+ },
+ {
+  "question": "What changed in the code between the versions, and which of those changes could touch the scoring?",
+  "answer": "Between v1 (1 December 2023) and v2 (31 May 2024), there are 64 commits in `state-spaces/mamba` (no commits predate v1; the repository was first released on 4 December 2023 in `90bbb62` and `33dc96c`, and progressed through to `v1.2.2` on 26 May 2024).\n\n### Summary of code changes between v1 and v2\n* **Evaluation script (`evals/lm_harness_eval.py`):** Two bug fixes on 9 December 2023 (`42f859d` \"fix a small eval bug\" and `3bb4491` \"Fixed error caused by wrong parsing type in eval\").\n* **Normalisation and SSM kernels:** Fixes to Triton layer normalisation (`d3308bc` removing `is_rms_norm` from `RMSNorm.forward`, and `2bca384` \"BUGFIX: layernorm mean, rstd\" in `mamba_ssm/ops/triton/layernorm.py`), updates to the inference state-update kernel (`3854ad8` \"Fix dt softplus in update function\" and `28b1435` \"Support nheads and ngroups in inference kernel\" in `mamba_ssm/ops/triton/selective_state_update.py`), a fix for prompt length 1 in `csrc/selective_scan/selective_scan.cpp` (`cc01e2b`), and `causal_conv1d` interface updates and optional fallback in `mamba_ssm/ops/selective_scan_interface.py` and `mamba_ssm/modules/mamba_simple.py` (`49313c3`, `2066c21`, `afd5fb5`).\n* **Model configuration and wrapper (`mamba_ssm/models/`):** Making `MambaConfig` a dataclass (`bd011a1`), making tied input/output embeddings configurable instead of hardcoded (`5aa131d`), fixing multiprocessing directory creation when saving (`9127d1f`), and fixing short-prompt generation when `promptlen < 4` (`fc80874`).\n* **Generation and benchmarks (`mamba_ssm/utils/generation.py`, `benchmarks/benchmark_generation_mamba_simple.py`):** General generation features (`553f882`), removing tensor parallelism in generation (`dcc9309`), adding repetition penalty (`1df0df1`), and adding `min_p` sampling (`2430b17`, `5d685cd`, `b6f8683`, `3c310d3`).\n* **Build, CI, and documentation:** Version bumps (`v1.1.0` to `v1.2.2`), PyTorch/CUDA/Python 3.12/Jetson build changes (`setup.py`, `.github/workflows/publish.yaml`), `causal-conv1d` version pins, `LICENSE`, and `README.md` updates (including notes on precision instabilities, initialisation, layer counts, and `mamba-2.8b-slimpj`).\n\n### Changes that could touch the scoring\n* **Direct evaluation code:** `42f859d` and `3bb4491` in `evals/lm_harness_eval.py` directly alter the evaluation script used for zero-shot language-model benchmarks (such as Table 1 in v2).\n* **Forward pass and logit calculation:** `2bca384` (\"BUGFIX: layernorm mean, rstd\") and `d3308bc` in `layernorm.py`, the `causal_conv1d` interface/fallback changes (`49313c3`, `2066c21`, `afd5fb5`) in `selective_scan_interface.py` and `mamba_simple.py`, and unhardcoding tied embeddings (`5aa131d`) in `mixer_seq_simple.py` all touch computations that affect model outputs and log-likelihoods.\n* **Autoregressive inference and generation:** `3854ad8` (\"Fix dt softplus in update function\") and `28b1435` in `selective_state_update.py`, together with the short-prompt fixes (`fc80874`, `cc01e2b`) and new decoding controls (`1df0df1` repetition penalty, `2430b17`/`3c310d3` `min_p` sampling), could affect any task scored via step-by-step decoding.\n\nThe store does not hold code diffs, notes from the authors on why numbers moved, or extracted tables for v1 (v1 was ingested from PDF with 0 tables, whereas v2 has 10 tables from TeX), so these commits are only candidates and the authors do not say whether any of them changed the reported scores.",
+  "queries": [
+   "MATCH (v:Version) RETURN v.name, v.n, v.date ORDER BY v.n",
+   "MATCH (r:Repo) RETURN r.url",
+   "MATCH (c:Commit) RETURN c.short, c.date, c.message, c.author ORDER BY c.date",
+   "MATCH (c:Commit)-[:TOUCHES]->(f:File) RETURN c.short, c.date, c.message, f.path ORDER BY c.date, f.path",
+   "MATCH (c:Commit) WHERE c.date >= '2023-12-01T18:01:34Z' AND c.date <= '2024-05-31T17:55:27Z' RETURN count(c) AS between_v1_v2",
+   "MATCH (c:Commit) WHERE c.date >= '2023-12-01T18:01:34Z' AND c.date <= '2024-05-31T17:55:27Z' RETURN c.short, c.date, c.message, c.author ORDER BY c.date SKIP 50 LIMIT 100",
+   "MATCH (n:Note) RETURN n.title, n.text, n.source, n.author",
+   "MATCH (i:Issue) RETURN i.number, i.title, i.state, i.created, i.reproduce ORDER BY i.created",
+   "MATCH (c:Commit) WHERE c.date < '2023-12-01T18:01:34Z' RETURN count(c) AS before_v1",
+   "MATCH (c:Commit)-[:TOUCHES]->(f:File) WHERE c.date >= '2023-12-01T18:01:34Z' AND c.date <= '2024-05-31T17:55:27Z' AND c.short <> '33dc96c' AND c.short <> '90bbb62' RETURN c.short, c.date, c.message, collect(f.path) AS files ORDER BY c.date",
+   "MATCH (ch:Check) RETURN ch.kind, ch.severity, ch.version, ch.title, ch.detail",
+   "MATCH (n:Number {changed: true})-[:OF]->(t:Table)-[in1:IN]->(v1:Version {n: 1}), (t)-[in2:IN]->(v2:Version {n: 2}) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2) RETURN in1.number AS t1, in2.number AS t2, t.caption, n.row, n.column, r1.text AS v1_val, r2.text AS v2_val, n.ours",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (t:Table)-[in:IN]->(v:Version) RETURN v.name, in.number, t.key, t.caption ORDER BY v.n, in.number",
+   "MATCH (n:Number) WHERE n.changed = true RETURN count(n)",
+   "MATCH (cp:Checkpoint) OPTIONAL MATCH (cp)-[:REVISION]->(rev:Revision) RETURN cp.id, cp.created, cp.revisions, collect({date: rev.date, title: rev.title}) AS revs",
+   "MATCH (p:Paper) RETURN p",
+   "MATCH (v:Version) RETURN v.name, v.n, v.date, v.source, v.tables ORDER BY v.n",
+   "MATCH (c:Commit) WHERE c.date > '2024-05-31T17:55:27Z' RETURN count(c) AS after_v2, min(c.date) AS first_after, max(c.date) AS last_after",
+   "MATCH (i:Issue)-[:MENTIONS]->(t:Table) RETURN i.number, i.title, i.created, i.excerpt, t.key, t.number",
+   "MATCH (c:Commit) WHERE c.date >= '2023-12-01T18:01:34Z' AND c.date <= '2024-05-31T17:55:27Z' OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) WITH c, collect(f.path) AS files WHERE size(files) = 0 RETURN c.short, c.date, c.message, c.author ORDER BY c.date",
+   "MATCH (c:Commit)-[:TOUCHES]->(f:File) WHERE c.date >= '2023-12-01T18:01:34Z' AND c.date <= '2024-05-31T17:55:27Z' AND c.short <> '33dc96c' AND c.short <> '90bbb62' RETURN f.path, count(c) AS n_commits, collect(c.short + ': ' + c.message) AS changes ORDER BY n_commits DESC, f.path",
+   "MATCH (i:Issue) WHERE i.created >= '2023-12-01T18:01:34Z' AND i.created <= '2024-05-31T17:55:27Z' AND (toLower(i.title) CONTAINS 'eval' OR toLower(i.title) CONTAINS 'score' OR toLower(i.title) CONTAINS 'harness' OR toLower(i.title) CONTAINS 'layernorm' OR toLower(i.title) CONTAINS 'softplus' OR toLower(i.title) CONTAINS 'table' OR i.reproduce = true) RETURN i.number, i.title, i.created, i.state, i.reproduce ORDER BY i.created",
+   "MATCH (i:Issue) WHERE i.number IN [39, 44, 168, 211, 260, 299] RETURN i.number, i.title, i.created, i.excerpt ORDER BY i.number"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 101.9
+ }
+]

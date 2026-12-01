@@ -1,0 +1,63 @@
+[
+ {
+  "question": "Which numbers changed between the first and last version, and by how much?",
+  "answer": "Between v1 (12 October 2022) and v2 (30 December 2022), 33 printed numbers changed across seven tables. All of the changes are in GFLOPs (29 values) or #Params (4 values); no accuracy or other result metric changed.\n\n- **Table 2** (15 changes):\n  - CNN / DenseNet-BC (k = 40) / 1, GFLOPs: 0.6 in v1, 9.3 in v2 (+8.7)\n  - CNN / Res2NeXt-29, 6c\u00d724w\u00d76s-SE / 1, GFLOPs: 0.4 in v1, 5.9 in v2 (+5.5)\n  - CNN / ResNeXt-29, 8\u00d764d / 1, GFLOPs: 0.3 in v1, 5.4 in v2 (+5.1)\n  - CNN / SENet-29 / 1, GFLOPs: 0.3 in v1, 5.4 in v2 (+5.1)\n  - CNN / SKNet-29 / 1, GFLOPs: 0.4 in v1, 4.2 in v2 (+3.8)\n  - CNN / WRN28-10 / 1, GFLOPs: 0.3 in v1, 5.2 in v2 (+4.9)\n  - Hybrid / DHVT-S (Ours) / 2, GFLOPs: 6.3 in v1, 5.6 in v2 (-0.7)\n  - Hybrid / DHVT-T (Ours) / 2, GFLOPs: 1.7 in v1, 1.4 in v2 (-0.3)\n  - ViT / DeiT-S / 2, #Params: 21.3M in v1, 21.4M in v2 (+0.1M)\n  - ViT / DeiT-S / 2, GFLOPs: 6.1 in v1, 5.5 in v2 (-0.6)\n  - ViT / DeiT-S / 4, #Params: 21.3M in v1, 21.4M in v2 (+0.1M)\n  - ViT / DeiT-T / 2, #Params: 5.3M in v1, 5.4M in v2 (+0.1M)\n  - ViT / DeiT-T / 2, GFLOPs: 1.7 in v1, 1.4 in v2 (-0.3)\n  - ViT / DeiT-T / 4, #Params: 5.3M in v1, 5.4M in v2 (+0.1M)\n  - ViT / NesT-B / 1, GFLOPs: 26.6 in v1, 26.5 in v2 (-0.1)\n\n- **Table 3** (2 changes):\n  - DHVT-S (Ours), GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T (Ours), GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n\n- **Table 6** (2 changes):\n  - DHVT-S, GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T, GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n\n- **Table 7** (2 changes):\n  - DHVT-S (Ours), GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T (Ours), GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n\n- **Table 8** (4 changes):\n  - DHVT-S (Ours), GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T (Ours), GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n  - DeiT-S, GFLOPs: 4.6 in v1, 4.3 in v2 (-0.3)\n  - DeiT-T, GFLOPs: 1.3 in v1, 1.1 in v2 (-0.2)\n\n- **Table 9** (2 changes):\n  - DHVT-S, GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T, GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n\n- **Table 10** (6 changes):\n  - DHVT-S / CIFAR / 2, GFLOPs: 6.3 in v1, 5.6 in v2 (-0.7)\n  - DHVT-S / Domain / 16, GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-S / ImageNet / 16, GFLOPs: 5.1 in v1, 4.7 in v2 (-0.4)\n  - DHVT-T / CIFAR / 2, GFLOPs: 1.7 in v1, 1.4 in v2 (-0.3)\n  - DHVT-T / Domain / 16, GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)\n  - DHVT-T / ImageNet / 16, GFLOPs: 1.4 in v1, 1.2 in v2 (-0.2)",
+  "queries": [
+   "MATCH (v:Version) RETURN v.name AS name, v.n AS n, v.date AS date ORDER BY v.n",
+   "MATCH (num:Number)-[:OF]->(t:Table) WHERE num.changed = true OR num.first <> num.last OPTIONAL MATCH (num)-[vi:VALUE_IN]->(v:Version) OPTIONAL MATCH (t)-[ti:IN]->(v) RETURN num.id AS id, num.row AS row, num.column AS col, num.ours AS ours, num.first AS first, num.last AS last, num.changed AS changed, t.key AS table_key, t.number AS table_num, v.name AS vname, v.n AS vn, vi.value AS val, vi.text AS text, ti.number AS v_table_num ORDER BY num.id, v.n",
+   "MATCH (v1:Version {n: 1}), (v2:Version {n: 2}) MATCH (num:Number)-[:OF]->(t:Table) MATCH (num)-[vi1:VALUE_IN]->(v1), (num)-[vi2:VALUE_IN]->(v2) WHERE vi1.value <> vi2.value OR vi1.text <> vi2.text OR num.changed = true OPTIONAL MATCH (t)-[ti1:IN]->(v1) OPTIONAL MATCH (t)-[ti2:IN]->(v2) RETURN ti1.number AS t1, ti2.number AS t2, t.key AS tkey, num.row AS row, num.column AS col, vi1.value AS v1_val, vi1.text AS v1_text, vi2.value AS v2_val, vi2.text AS v2_text, round((vi2.value - vi1.value) * 1000.0) / 1000.0 AS diff ORDER BY toInteger(ti2.number), t.key, num.row, num.column",
+   "MATCH (num:Number) WHERE num.changed = true RETURN count(num) AS total_changed",
+   "MATCH (n:Note) RETURN n.title AS title, n.text AS text, n.source AS source, n.author AS author",
+   "MATCH (c:Check) RETURN c.kind AS kind, c.severity AS sev, c.version AS ver, c.title AS title, c.detail AS detail",
+   "MATCH (num:Number)-[:OF]->(t:Table) WHERE num.changed = false AND num.first <> num.last RETURN count(num) AS mismatch"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 44.2
+ },
+ {
+  "question": "Is there a draft value hidden in the LaTeX source that differs from the printed one?",
+  "answer": "No. The Provenome store records no draft values in the LaTeX source for either v1 or v2:\n\n- All 480 `Number` nodes have `has_draft = false`, and there are no `DRAFT_IN` relationships in the store.\n- All 10 tables in v1 and v2 are marked as printed, and no check flags any hidden or differing draft value.",
+  "queries": [
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[val:VALUE_IN]->(v) OPTIONAL MATCH (n)-[:OF]->(t:Table)-[ti:IN]->(v) RETURN n.id AS id, n.slug AS slug, n.row AS row, n.column AS col, n.ours AS ours, v.name AS version, t.key AS table_key, ti.number AS table_num, d.value AS draft_value, d.text AS draft_text, d.file AS draft_file, val.value AS printed_value, val.text AS printed_text ORDER BY v.n, ti.number, n.row, n.column",
+   "MATCH (c:Check) WHERE toLower(c.kind) CONTAINS 'draft' OR toLower(c.title) CONTAINS 'draft' OR toLower(c.detail) CONTAINS 'draft' RETURN c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (n:Number) WHERE n.has_draft = true RETURN count(n) AS draft_count",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (n:Note) RETURN n.title, n.text, n.source, n.author",
+   "MATCH (c:Check) RETURN c.kind, count(c) AS cnt",
+   "MATCH (v:Version) RETURN v.name, v.n, v.date ORDER BY v.n",
+   "MATCH (t:Table) RETURN t.key, t.number, t.printed, t.file, t.caption",
+   "MATCH (n:Number) RETURN DISTINCT n.has_draft, count(n) AS cnt",
+   "MATCH (n:Number)-[val:VALUE_IN]->(v:Version) WHERE val.raw IS NOT NULL AND val.raw CONTAINS '%' RETURN n.id, v.name, val.raw, val.text, val.value LIMIT 20",
+   "MATCH (c:Check) RETURN c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (n:Number)-[val:VALUE_IN]->(v:Version) WHERE val.raw IS NOT NULL AND val.raw <> val.text RETURN n.id, v.name, val.raw, val.text, val.value LIMIT 25",
+   "MATCH (v:Version) RETURN v.name, v.source, v.tables ORDER BY v.n",
+   "MATCH (p:Paper) RETURN p.title, p.arxiv, p.comments"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 47.0
+ },
+ {
+  "question": "What changed in the code between the versions, and which of those changes could touch the scoring?",
+  "answer": "Between **v1** (12 October 2022) and **v2** (30 December 2022), there were 11 commits to the repository (`ArieSeirack/DHVT`). At the time of v1, the repository contained only `README.md` and `LICENSE`, so the codebase itself was first uploaded between the two versions.\n\n**What changed in the repository between v1 and v2:**\n- **Initial code upload (`0e40e9f`, 29 November 2022, \"ver1\"):** Added 20 files making up the training, model, and evaluation codebase (`vision_transformer.py`, `models.py`, `main.py`, `engine.py`, `losses.py`, `datasets.py`, `scheduler.py`, `samplers.py`, `utils.py`, `helpers.py`, `hubconf.py`, `folder2lmdb.py`, `run_with_submitit.py`, `run_code_cifar.sh`, `run_code_domain.sh`, `run_code_imn.sh`, `finetune.sh`, `requirements.txt`, `tox.ini`, and `.gitignore`).\n- **Model code edit (`6d365d2`, 30 November 2022, \"Update vision_transformer.py\"):** Touched `vision_transformer.py`.\n- **Fine-tuning script edits (`6075b94` and `66b0c07`, 29 November 2022, \"Update finetune.sh\"):** Two commits touching `finetune.sh`.\n- **Dependency edit (`8e30420`, 29 November 2022, \"Update requirements.txt\"):** Touched `requirements.txt`.\n- **Documentation edits (6 commits: `fcf231c`, `64d5c41`, `eb7f72b`, `4adbb94`, `01f170a`, `f7f0322`):** Touched only `README.md`.\n\n**Which changes could touch the scoring:**\n- Because the store records only commit messages and touched file paths (not code diffs), it cannot verify the exact lines changed.\n- Aside from the initial full-code upload (`0e40e9f`), the follow-up commits that are candidates for affecting model behaviour, evaluation, or reported metrics are `6d365d2` (`vision_transformer.py`, a core model file) and `6075b94` / `66b0c07` (`finetune.sh`, the fine-tuning launch script). The `README.md` commits cannot affect scoring, and `requirements.txt` (`8e30420`) only affects dependencies.\n- In the paper itself, **no accuracy scores changed** between v1 and v2. All 33 changed table values are **GFLOPs** (29 values across Tables 2, 3, 6, 7, 8, 9, and 10, for example DHVT-T on ImageNet-1K in Table 8 changing from 1.4 in v1 to 1.2 in v2 and DHVT-S from 5.1 in v1 to 4.7 in v2) and **#Params** (4 DeiT values in Table 2, such as DeiT-T changing from 5.3 in v1 to 5.4 in v2).\n- The paper's arXiv comments state that v2 was made to *\"Fix the bug when calculating FLOPs of the models\"*, but the generic commit messages do not link any specific commit to those table updates, and the authors do not say why the individual commits were made.",
+  "queries": [
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (v:Version)-[:OF]->(p:Paper) RETURN p, v ORDER BY v.n",
+   "MATCH (r:Repo)-[:CODE_FOR]->(p:Paper) RETURN r",
+   "MATCH (c:Commit)-[:IN]->(r:Repo) OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) RETURN c.short AS short, c.sha AS sha, c.date AS date, c.author AS author, c.message AS message, c.files_touched AS files_touched, collect(f.path) AS files ORDER BY c.date",
+   "MATCH (i:Issue)-[:IN]->(r:Repo) RETURN i ORDER BY i.created",
+   "MATCH (ch:Check) RETURN ch",
+   "MATCH (n:Number {changed: true})-[:OF]->(t:Table) MATCH (n)-[v:VALUE_IN]->(ver:Version) OPTIONAL MATCH (t)-[tin:IN]->(ver) RETURN t.key AS tkey, tin.number AS tnum, n.row AS row, n.column AS col, ver.name AS ver, v.text AS text, v.value AS val ORDER BY tnum, n.row, n.column, ver.n",
+   "MATCH (n:Number {changed: true})-[:OF]->(t:Table) MATCH (n)-[v:VALUE_IN]->(ver:Version) MATCH (t)-[tin:IN]->(ver) RETURN t.key AS tkey, tin.number AS tnum, t.caption AS caption, n.row AS row, n.column AS col, ver.name AS ver, v.text AS text, v.value AS val ORDER BY tnum, n.row, n.column, ver.n",
+   "MATCH (ch:Check)-[r]->(x) RETURN ch, type(r), labels(x), x LIMIT 20",
+   "MATCH (n:Number {changed: true}) RETURN n.table AS tkey, n.row AS row, n.column AS col, n.first AS first, n.last AS last ORDER BY n.table, n.column, n.row",
+   "MATCH (t:Table)-[r:IN]->(v:Version) RETURN t.key AS tkey, v.name AS ver, r.number AS tnum, r.caption AS caption ORDER BY t.key, v.n",
+   "MATCH (v1:Version {name: 'v1'}), (v2:Version {name: 'v2'}) MATCH (c:Commit)-[:IN]->(r:Repo) WHERE c.date >= v1.date AND c.date <= v2.date OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) RETURN c.short AS short, c.date AS date, c.message AS message, c.files_touched AS count, collect(f.path) AS files ORDER BY c.date",
+   "MATCH (n:Number {changed: true})-[:OF]->(t:Table)-[r:IN]->(v:Version {name: 'v2'}) RETURN r.number AS tnum, t.key AS tkey, n.column AS col, count(n) AS cnt ORDER BY toInteger(r.number), col"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 50.4
+ }
+]

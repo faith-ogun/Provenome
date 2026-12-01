@@ -1,0 +1,63 @@
+[
+ {
+  "question": "Which numbers changed between the first and last version, and by how much?",
+  "answer": "Between the first version (v1, 10 October 2023) and the last version (v3, 11 November 2024), 57 tracked numbers changed across four tables (Tables 5, 6, 7 and 14). Every change occurred between v1 and v2 (5 April 2024), with no further changes to those tracked cells in v3. The paper gives no erratum or changelog explaining these changes.\n\n**Table 5 (1 change)**\n- ChatGPT-3.5, % Resolved: 0.20 in v1, 0.17 in v2 (-0.03). In v3 this column was renamed to \"SWE-bench / % Resolved\", where ChatGPT-3.5 stays 0.17 (and Claude 2 appears as 1.97, compared with 1.96 under \"% Resolved\" in v1 and v2, though those are stored as separate cells).\n\n**Table 6 (5 changes)**\n- ChatGPT-3.5, \"Oracle\"-collapsed / Applied: 23.2 in v1, 40.93 in v2 and v3 (+17.73).\n- ChatGPT-3.5, \"Oracle\"-collapsed / Resolved: 1.0 in v1, 1.09 in v2 and v3 (+0.09).\n- Claude 2, \"Oracle\"-collapsed / Applied: 47.6 in v1, 68.18 in v2 and v3 (+20.58).\n- Claude 2, \"Oracle\"-collapsed / Resolved: 5.9 in v1, 5.93 in v2 and v3 (+0.03).\n- GPT-4, \"Oracle\"-collapsed / Applied: 18.8 in v1, 48.65 in v2 and v3 (+29.85).\n\n**Table 7 (3 changes)**\n- Before 2023, GPT-4: 1.63 in v1, 1.96 in v2 and v3 (+0.33).\n- Before 2023, SWE-Llama 7b: 3.98 in v1, 2.95 in v2 and v3 (-1.03).\n- Before 2023, SWE-Llama 13b: 2.95 in v1, 3.98 in v2 and v3 (+1.03).\n\n**Table 14 (48 changes across 12 rows; all v1 values compared with v2 and v3)**\n- ChatGPT-3.5 / BM25 13k: Generations 2293 in v1, 2270 in v2 and v3 (-23); Applies 609 to 604 (-5); Fixed 367 to 363 (-4); Patch Fix % 60.3% to 60.1% (-0.2 percentage points).\n- ChatGPT-3.5 / \"Oracle\": Generations 1315 in v1, 1262 in v2 and v3 (-53); Applies 513 to 500 (-13); Fixed 229 to 222 (-7); Patch Fix % 44.6% to 44.4% (-0.2 percentage points).\n- ChatGPT-3.5 / \"Oracle\"-collapsed: Generations 2286 in v1, 1811 in v2 and v3 (-475); Applies 909 to 939 (+30); Fixed 498 to 420 (-78); Patch Fix % 54.8% to 44.73% (-10.07 percentage points).\n- Claude 2 / BM25 13k: Generations 2292 in v1, 2281 in v2 and v3 (-11); Applies 920 to 988 (+68); Fixed 369 to 302 (-67); Patch Fix % 40.1% to 30.57% (-9.53 percentage points).\n- Claude 2 / \"Oracle\": Generations 2200 in v1, 2138 in v2 and v3 (-62); Applies 1455 to 1441 (-14); Fixed 369 to 360 (-9); Patch Fix % 25.4% to 24.98% (-0.42 percentage points).\n- Claude 2 / \"Oracle\"-collapsed: Generations 2291 in v1, 2242 in v2 and v3 (-49); Applies 1480 to 1564 (+84); Fixed 483 to 465 (-18); Patch Fix % 32.6% to 29.73% (-2.87 percentage points).\n- GPT-4 / \"Oracle\": Generations 472 in v1, 462 in v2 and v3 (-10); Applies 150 to 195 (+45); Fixed 103 to 121 (+18); Patch Fix % 68.7% to 62.05% (-6.65 percentage points).\n- GPT-4 / \"Oracle\"-collapsed: Generations 2228 in v1, 2292 in v2 and v3 (+64); Applies 916 to 1116 (+200); Fixed 590 to 684 (+94); Patch Fix % 64.4% to 61.29% (-3.11 percentage points).\n- SWE-Llama 7b / BM25 13k: Generations 2284 in v1, 2139 in v2 and v3 (-145); Applies 1229 to 1187 (-42); Fixed 349 to 340 (-9); Patch Fix % 28.4% to 28.64% (+0.24 percentage points).\n- SWE-Llama 7b / \"Oracle\": Generations 2267 in v1, 2119 in v2 and v3 (-148); Applies 1563 to 1503 (-60); Fixed 304 to 298 (-6); Patch Fix % 19.4% to 19.83% (+0.43 percentage points).\n- SWE-Llama 13b / BM25 13k: Generations 2223 in v1, 2010 in v2 and v3 (-213); Applies 1305 to 1230 (-75); Fixed 387 to 369 (-18); Patch Fix % 29.7% to 30.0% (+0.3 percentage points).\n- SWE-Llama 13b / \"Oracle\": Generations 2207 in v1, 2125 in v2 and v3 (-82); Applies 1585 to 1532 (-53); Fixed 388 to 378 (-10); Patch Fix % 24.5% to 24.67% (+0.17 percentage points).",
+  "queries": [
+   "MATCH (v:Version) RETURN v.name, v.n, v.date ORDER BY v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed = true OR n.first <> n.last RETURN n.id, n.slug, n.row, n.column, n.ours, n.first, n.last, n.changed, t.key, t.number LIMIT 100",
+   "MATCH (t:Table)-[i:IN]->(v:Version) WHERE t.key IN ['table:main-results', 'table:editonly-results', 'table:temporal-results', 'table:patch-fix-rates'] RETURN t.key, v.name, i.number, i.caption ORDER BY t.key, v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed = true OR n.first <> n.last OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) OPTIONAL MATCH (n)-[r3:VALUE_IN]->(v3:Version {name: 'v3'}) RETURN t.key, n.row, n.column, r1.value AS v1, r1.text AS v1_text, r2.value AS v2, r2.text AS v2_text, r3.value AS v3, r3.text AS v3_text, n.first, n.last ORDER BY t.key, n.row, n.column",
+   "MATCH (n:Number)-[:OF]->(t:Table {key: 'table:main-results'}) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) OPTIONAL MATCH (n)-[r3:VALUE_IN]->(v3:Version {name: 'v3'}) RETURN n.row, n.column, r1.text AS v1, r2.text AS v2, r3.text AS v3, n.changed ORDER BY n.row, n.column",
+   "MATCH (n:Number)-[r1:VALUE_IN]->(v1:Version), (n)-[r2:VALUE_IN]->(v2:Version) WHERE v1.n < v2.n AND r1.value <> r2.value AND n.changed <> true RETURN n.id, v1.name, r1.value, v2.name, r2.value",
+   "MATCH (n:Number)-[r1:VALUE_IN]->(v1:Version), (n)-[r2:VALUE_IN]->(v2:Version) WHERE v1.n < v2.n AND r1.text <> r2.text AND n.changed <> true RETURN n.id, v1.name, r1.text, v2.name, r2.text",
+   "MATCH (c:Check) OPTIONAL MATCH (c)-[:ABOUT]->(t:Table) OPTIONAL MATCH (c)-[:FLAGS]->(x) RETURN c.kind, c.severity, c.version, c.title, c.detail, t.key, labels(x), x.id LIMIT 50",
+   "MATCH (n:Note) OPTIONAL MATCH (n)-[:ABOUT]->(x) RETURN n.title, n.text, n.source, n.author, labels(x), x.id, x.key",
+   "MATCH (c:Check) RETURN DISTINCT c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed = true OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) OPTIONAL MATCH (n)-[r3:VALUE_IN]->(v3:Version {name: 'v3'}) RETURN t.number AS tbl, t.key, n.row, n.column, r1.text AS v1, r2.text AS v2, r3.text AS v3, round((n.last - n.first) * 100.0) / 100.0 AS diff ORDER BY toInteger(t.number), n.row, n.column"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 73.5
+ },
+ {
+  "question": "Is there a draft value hidden in the LaTeX source that differs from the printed one?",
+  "answer": "No draft value in the LaTeX source differs from its own printed cell in the same table. All 20 draft values recorded in the store come from `tables/appx/oracle-results.tex` in v3 (Table 18), and they match Table 18 as printed in v2.\n\n- **Oracle retrieval cells in Table 18:** The 10 `\"Oracle\" Retrieval` draft values in v3 are identical to the 10 printed values in Table 18 in v3.\n- **Unprinted BM25 cells in Table 18:** The other 10 draft values are the `BM25 Retrieval` columns (`% Apply` and `% Resolved`) for Claude 2, ChatGPT-3.5, GPT-4, SWE-Llama 7b and SWE-Llama 13b. They were printed in Table 18 in v2 but omitted from the printed Table 18 in v3, whose caption directs readers to Table 5 for BM25 results.\n- **Cross-table comparison with Table 5 in v3:** Comparing those omitted BM25 draft values against the printed BM25 (`SWE-bench`) results in Table 5 in v3, one value differs: Claude 2 `% Resolved` is 1.96 in the v3 draft of Table 18 (the same as 1.96 in Table 5 and Table 18 in v2), whereas Table 5 in v3 prints 1.97. The v3 draft of Table 18 also retains BM25 values for GPT-4 (14.83 `% Apply` and 0.00 `% Resolved`, matching Table 5 and Table 18 in v2), which is absent from Table 5 in v3.",
+  "queries": [
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[val:VALUE_IN]->(v) OPTIONAL MATCH (n)-[:OF]->(t:Table)-[in_rel:IN]->(v) RETURN n.id, n.row, n.column, n.has_draft, t.key, in_rel.number AS table_num, v.name AS version, d.value AS draft_val, d.text AS draft_text, d.file AS draft_file, val.value AS printed_val, val.text AS printed_text",
+   "MATCH (n:Number) WHERE n.has_draft = true RETURN n.id, n.row, n.column, n.has_draft LIMIT 50",
+   "MATCH (c:Check) WHERE toLower(c.kind) CONTAINS 'draft' OR toLower(c.title) CONTAINS 'draft' OR toLower(c.detail) CONTAINS 'draft' RETURN c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (c:Check) RETURN c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (n:Note) RETURN n.title, n.text, n.source, n.author",
+   "MATCH (n:Number {has_draft: true})-[r:VALUE_IN|DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[:OF]->(t:Table)-[in_rel:IN]->(v) RETURN n.row, n.column, type(r) AS rel, v.name AS version, r.value AS val, r.text AS text, r.file AS file, in_rel.number AS table_num ORDER BY n.row, n.column, v.n, rel",
+   "MATCH (t:Table {key: 'table:main-results-oracle'})-[in_rel:IN]->(v:Version) RETURN v.name, in_rel.number, in_rel.caption, in_rel.file ORDER BY v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table {key: 'table:main-results-oracle'}) MATCH (n)-[r:VALUE_IN|DRAFT_IN]->(v:Version) RETURN count(r), type(r), v.name ORDER BY v.name, type(r)",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[val:VALUE_IN]->(v) WHERE val IS NOT NULL AND (d.value <> val.value OR d.text <> val.text) RETURN n.id, v.name, d.value, val.value",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) MATCH (n)-[val:VALUE_IN]->(v) WHERE d.value <> val.value OR d.text <> val.text RETURN n.id, v.name, d.value, val.value, d.text, val.text",
+   "MATCH (t:Table)-[in_rel:IN]->(v:Version) WHERE in_rel.number = '5' OR toLower(t.key) CONTAINS 'main' OR toLower(t.key) CONTAINS 'oracle' RETURN t.key, v.name, in_rel.number, in_rel.caption, in_rel.file ORDER BY t.key, v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table {key: 'table:main-results'}) MATCH (n)-[val:VALUE_IN]->(v:Version) RETURN n.row, n.column, v.name, val.value, val.text ORDER BY n.row, n.column, v.n",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (t:Table) WHERE t.printed = false OR t.printed IS NULL RETURN t.key, t.number, t.file, t.printed, t.caption",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) RETURN DISTINCT d.file, d.caption, d.header, v.name"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 196.6
+ },
+ {
+  "question": "What changed in the code between the versions, and which of those changes could touch the scoring?",
+  "answer": "This Provenome store does not hold any code repository, commit, file, issue, or note records for the paper (*SWE-bench: Can Language Models Resolve Real-World GitHub Issues?*, arXiv:2310.06770). It contains only `Paper`, `Version` (v1 on 2023-10-10, v2 on 2024-04-05, and v3 on 2024-11-11), `Table`, `Number`, and `Check` nodes.\n\nBecause no repository or commit history is recorded in the store, it is not possible to say what changed in the code between versions or which code changes could affect the scoring. The only version-change record in the store is a single `Check` noting that 57 printed values changed between v1 and v2, and that the paper gives no erratum or changelog explaining why.",
+  "queries": [
+   "MATCH (v:Version)-[:OF]->(p:Paper) RETURN v.name, v.n, v.date, p ORDER BY v.n",
+   "MATCH (r:Repo)-[:CODE_FOR]->(p:Paper) RETURN r.url",
+   "MATCH (c:Commit)-[:IN]->(r:Repo) OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) RETURN c.sha, c.short, c.date, c.message, c.author, collect(f.path) AS files ORDER BY c.date",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (c:Check) RETURN c.id, c.kind, c.severity, c.version, c.title, c.detail",
+   "MATCH (v:Version) RETURN v.name, v.date, v.source, v.abstract",
+   "MATCH (t:Table)-[i:IN]->(v:Version) RETURN v.name, i.number, t.key, i.caption ORDER BY v.name, i.number",
+   "MATCH (n) RETURN labels(n) AS labels, count(*) AS cnt"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 32.9
+ }
+]

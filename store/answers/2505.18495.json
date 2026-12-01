@@ -1,0 +1,54 @@
+[
+ {
+  "question": "Which numbers changed between the first and last version, and by how much?",
+  "answer": "None of the numbers reported in both versions changed between the first version (v1, 24 May 2025) and the last version (v2, 22 October 2025).\n\n* All 287 table entries present in both v1 and v2, across Tables 1, 2, 3, 4, A1, A2, A3, A4 and A5, kept the exact same values and printed text.\n* No numbers were removed between v1 and v2.\n* The only tabular change is the addition of a new table in v2, Table A6 (runtime and effective NFE evaluation of MDLM and MDLM-Prime with $\\ell=4$), which introduces 18 numbers that were not in v1.",
+  "queries": [
+   "MATCH (v:Version) RETURN v.name, v.n, v.date ORDER BY v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table) WHERE n.changed = true OR n.first <> n.last OPTIONAL MATCH (n)-[vf:VALUE_IN]->(v:Version) OPTIONAL MATCH (t)-[ti:IN]->(v) RETURN n.id, n.slug, n.row, n.column, n.ours, n.first, n.last, n.changed, t.key, t.number, v.name, v.n, vf.value, vf.text, ti.number AS table_num ORDER BY t.key, n.id, v.n",
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (n:Number) RETURN count(n) AS total, count(CASE WHEN n.changed = true THEN 1 END) AS changed_true, count(CASE WHEN n.first <> n.last THEN 1 END) AS first_ne_last",
+   "MATCH (n:Number)-[r:VALUE_IN]->(v:Version) WITH n, collect({v: v.name, val: r.value, text: r.text}) AS vals WHERE size(vals) > 1 RETURN n.id, n.row, n.column, n.first, n.last, n.changed, vals LIMIT 20",
+   "MATCH (n:Number)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}), (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) WHERE r1.value <> r2.value OR r1.text <> r2.text OR r1.raw <> r2.raw OR r1.bold <> r2.bold OR r1.underline <> r2.underline RETURN n.id, n.table, n.row, n.column, r1.value, r2.value, r1.text, r2.text, r1.bold, r2.bold, r1.underline, r2.underline",
+   "MATCH (n:Number) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) WHERE r1 IS NULL OR r2 IS NULL RETURN n.id, n.table, n.row, n.column, r1.value AS v1_val, r1.text AS v1_text, r2.value AS v2_val, r2.text AS v2_text, n.has_draft ORDER BY n.table, n.id",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[r:VALUE_IN]->(v) RETURN n.id, n.table, n.row, n.column, v.name, d.value AS draft_val, d.text AS draft_text, d.file AS draft_file, r.value AS val, r.text AS text ORDER BY n.table, n.id, v.name",
+   "MATCH (c:Check) OPTIONAL MATCH (c)-[:FLAGS]->(x) OPTIONAL MATCH (c)-[:ABOUT]->(t:Table) RETURN c.id, c.kind, c.severity, c.version, c.title, c.detail, labels(x), x.id, t.key, t.number",
+   "MATCH (t:Table)-[r:IN]->(v:Version) RETURN t.key, t.number, v.name, r.number AS ver_num, r.file, r.caption ORDER BY t.key, v.n",
+   "MATCH (t:Table)-[r:DRAFT_IN]->(v:Version) RETURN t.key, v.name, r.file, r.caption ORDER BY t.key, v.n",
+   "MATCH (n:Number)-[:OF]->(t:Table) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) WITH t.key AS tkey, count(n) AS total, count(r1) AS in_v1, count(r2) AS in_v2, count(CASE WHEN r1 IS NOT NULL AND r2 IS NOT NULL THEN 1 END) AS in_both RETURN tkey, total, in_v1, in_v2, in_both ORDER BY tkey",
+   "MATCH (n:Number)-[:OF]->(t:Table {key: 'tab:experiment:nll'}) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) OPTIONAL MATCH (n)-[d2:DRAFT_IN]->(v2) RETURN n.id, n.row, n.column, r1.text AS v1_text, r2.text AS v2_text, d2.text AS v2_draft ORDER BY n.row, n.column",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) OPTIONAL MATCH (n)-[r:VALUE_IN]->(v) WITH n, v, d, r WHERE r IS NULL OR d.value <> r.value OR d.text <> r.text RETURN n.id, n.table, n.row, n.column, v.name, d.value, d.text, r.value, r.text",
+   "MATCH (n:Number)-[:OF]->(t:Table {key: 'tab:apx:nfe'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) RETURN n.row, n.column, r2.value, r2.text ORDER BY n.position, n.row, n.column",
+   "MATCH (p:Paper) RETURN p.title, p.arxiv, p.comments",
+   "MATCH (n:Number)-[:OF]->(t:Table) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) WITH n, t, r1, r2 WHERE (r1 IS NOT NULL AND r2 IS NULL) OR (r1 IS NULL AND r2 IS NOT NULL) RETURN t.key, t.number, count(n) AS n_count, count(r1) AS only_v1, count(r2) AS only_v2",
+   "MATCH (n:Number)-[:OF]->(t:Table) MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) RETURN count(n) AS shared_numbers, count(CASE WHEN r1.value <> r2.value THEN 1 END) AS val_diff, count(CASE WHEN r1.text <> r2.text THEN 1 END) AS text_diff"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 69.6
+ },
+ {
+  "question": "What changed in the code between the versions, and which of those changes could touch the scoring?",
+  "answer": "Between v1 (24 May 2025) and v2 (22 October 2025), the repository `chen-hao-chao/mdm-prime` did not exist yet when v1 was posted (it was created on 17 June 2025), so the changes between the two versions consist of the initial setup and release of the codebase across eight commits:\n\n- **18 June 2025 (`af430d3`, `97dd468`, `d2d6543`, `13df909`):** Created the repository, cloned the upstream baselines `kuleshov-group/mdlm` (54 files under `text/`) and `facebookresearch/flow_matching` (131 files under `image/`), and added the `README.md` and assets.\n- **18 September 2025 (`4061069`, `4942742`, `067002e`, `17b9489`):** Updated the `README.md` and added the paper's experiment code for text generation (`4942742`, 55 files), the toy experiment (`067002e`, 9 files), and image generation (`17b9489`, 26 files).\n\nBased on the file paths recorded in the store, the commits between v1 and v2 that could touch scoring and evaluation are:\n\n- **Text evaluation (`97dd468` and `4942742`):** `97dd468` brought in upstream evaluation scripts (`text/scripts/eval_owt_sedd.sh`, `text/scripts/eval_owt_ar.sh`, `text/scripts/eval_owt_T_mdlm.sh`) alongside `text/diffusion.py` and `text/main.py`. Commit `4942742` then added `text/utils/eval_utils.py`, `text/parallel_sampling.py`, `text/diffusion.py`, `text/main.py`, `text/dataloader.py`, `text/utils/noise_schedule.py`, and `text/configs/config.yaml`.\n- **Image evaluation (`17b9489`):** Added `image/eval.py`, `image/utils/eval_loop.py`, `image/utils/solver.py`, `image/parallel_sampling.py`, `image/main.py`, and `image/utils/data_transform.py`.\n- **Toy experiment (`067002e`):** Added `toy/main.py`, `toy/solver.py`, `toy/dataset.py`, `toy/model.py`, and `toy/utils.py`.\n\nTwo caveats apply from what the store holds. First, the graph records commit messages and touched file paths rather than code diffs, and there is no pre-v1 code snapshot, so it cannot verify whether any scoring logic actually differed from the code used for v1 (none of the shared table numbers changed between v1 and v2; v2 only added Table A6 on runtime and effective NFE). Second, the commit that explicitly mentions a scoring issue occurred after v2: on 7 May 2026, `6525246` updated `README.md` with the message \"Update README with perplexity evaluation error notice\", followed the same day by `7844ea2` touching `text/diffusion.py`, `text/main.py`, `text/subtokenizer/layers.py`, and `text/configs/config.yaml`.",
+  "queries": [
+   "MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties",
+   "MATCH (v:Version) RETURN v.name, v.n, v.date ORDER BY v.n",
+   "MATCH (r:Repo) RETURN r.url",
+   "MATCH (c:Commit) OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) RETURN c.short, c.date, c.author, c.message, c.files_touched, collect(f.path) AS files ORDER BY c.date",
+   "MATCH (ck:Check) RETURN ck.id, ck.kind, ck.severity, ck.version, ck.title, ck.detail",
+   "MATCH (p:Paper) RETURN p.title, p.arxiv, p.method",
+   "MATCH (cp:Checkpoint) OPTIONAL MATCH (cp)-[:REVISION]->(rev:Revision) RETURN cp.id, cp.created, cp.modified, cp.revisions, collect({date: rev.date, title: rev.title, sha: rev.sha}) AS revs",
+   "MATCH (n:Number) WHERE n.changed = true OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) OPTIONAL MATCH (n)-[:OF]->(t:Table)-[ti1:IN]->(v1) OPTIONAL MATCH (n)-[:OF]->(t)-[ti2:IN]->(v2) RETURN t.key, ti1.number AS tab_v1, ti2.number AS tab_v2, n.row, n.column, r1.text AS val_v1, r2.text AS val_v2, n.ours",
+   "MATCH (t:Table)-[i:IN]->(v:Version) RETURN t.key, v.name, i.number, i.caption ORDER BY t.key, v.name",
+   "MATCH (c:Commit) WHERE c.date >= '2025-05-24T04:16:40Z' AND c.date <= '2025-10-22T16:25:33Z' OPTIONAL MATCH (c)-[:TOUCHES]->(f:File) RETURN c.short, c.date, c.message, c.files_touched, count(f) AS linked_files ORDER BY c.date",
+   "MATCH (c:Commit)-[:TOUCHES]->(f:File) WHERE c.date >= '2025-05-24T04:16:40Z' AND c.date <= '2025-10-22T16:25:33Z' AND (f.path CONTAINS 'eval' OR f.path CONTAINS 'score' OR f.path CONTAINS 'metric' OR f.path CONTAINS 'loss' OR f.path CONTAINS 'diffusion' OR f.path CONTAINS 'main' OR f.path CONTAINS 'solver' OR f.path CONTAINS 'sampling' OR f.path CONTAINS 'fid') RETURN c.short, c.date, c.message, collect(f.path) AS relevant_files ORDER BY c.date",
+   "MATCH (r:Repo) RETURN r.created, r.name, r.description, r.url, r.open_issues",
+   "MATCH (n:Number)-[:OF]->(t:Table) OPTIONAL MATCH (n)-[r1:VALUE_IN]->(v1:Version {name: 'v1'}) OPTIONAL MATCH (n)-[r2:VALUE_IN]->(v2:Version {name: 'v2'}) WHERE r1 IS NULL OR r2 IS NULL OR r1.value <> r2.value OR r1.text <> r2.text RETURN t.key, count(n) AS diff_count, count(r1) AS in_v1, count(r2) AS in_v2",
+   "MATCH (n:Number)-[d:DRAFT_IN]->(v:Version) RETURN count(d) AS draft_count",
+   "MATCH (n:Number)-[r:VALUE_IN]->(v:Version) RETURN v.name, count(r) AS value_edges",
+   "MATCH (n:Number)-[r:VALUE_IN]->(v:Version {name: 'v2'}) MATCH (n)-[:OF]->(t:Table) RETURN t.key, count(r) AS v2_values"
+  ],
+  "model": "gemini-4-neon",
+  "asked": "2026-12-01",
+  "seconds": 55.5
+ }
+]
