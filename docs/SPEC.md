@@ -11,7 +11,7 @@ Written 25 Nov 2026. The product: **paste any arXiv paper and get the history of
 
 Judges get papers already ingested and committed in `store/`, so the site works offline with no keys. Adding a new paper needs the network; no API key is required.
 
-## Pipeline (`provenome/`, Python, `relate-db==1.3.0`)
+## Pipeline (`provenome/`, Python, `relate-db==1.4.0`)
 
 Each stage is deterministic code. Each emits progress events (`stage`, `status`, `detail`) for the UI.
 

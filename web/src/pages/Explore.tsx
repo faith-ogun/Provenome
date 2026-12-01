@@ -153,7 +153,7 @@ export function ExplorePage({ store }: { store?: string }) {
         </section>
         <section className="card card-pad stack">
           <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in Python</h2></div>
-          <p className="muted">From the repository’s root, with <code>pip install relate-db==1.3.0</code>:</p>
+          <p className="muted">From the repository’s root, with <code>pip install relate-db==1.4.0</code>:</p>
           <pre className="query">{`import relate
 
 conn = relate.connect("${data.file}", read_only=True)
