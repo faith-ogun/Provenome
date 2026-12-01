@@ -318,15 +318,18 @@ def _tokens(a: dict) -> int:
 
 
 def _effort(res: list[dict]) -> list[str]:
-    """What each answer cost, on the questions both tool conditions got right: the number of tool calls and the
-    tokens the model read and wrote. Seconds are left out, because they mostly measure the provider's queue."""
+    """What each answer took, on the questions both tool conditions got right: the number of tool calls, and the size
+    of the model's context when it answered (the final call's tokens: the question, every tool call and every result it
+    read, and the answer). That is how much text it had to read, not what the answer cost: an answer makes several
+    calls, each sending the conversation again, and those calls are not counted here. Seconds are left out, because
+    they mostly measure the provider's queue."""
     both = [x for x in res if x.get("search", {}).get("correct") and x.get("with_store", {}).get("correct")]
     if not both:
         return []
     dated = [x for x in both if x["id"].split(":")[1] in ("commits-between", "first-commit-after")]
     rows = ["## What each answer took", "",
             f"On the {len(both)} questions both plain search and the store answered correctly:", "",
-            "| | Median tool calls | Tokens, all questions | Median tool calls, commits by date |", "|---|---|---|---|"]
+            "| | Median tool calls | Context when it answered, all questions (tokens) | Median tool calls, commits by date |", "|---|---|---|---|"]
     for c, label in (("search", "Plain search"), ("with_store", "The Provenome store")):
         med = statistics.median(x[c]["queries"] for x in both)
         tok = sum(_tokens(x[c]) for x in both)
@@ -334,7 +337,9 @@ def _effort(res: list[dict]) -> list[str]:
         rows.append(f"| {label} | {med:g} | {tok:,} | {dq:g} |")
     s_tok = sum(_tokens(x["search"]) for x in both)
     g_tok = sum(_tokens(x["with_store"]) for x in both)
-    rows += ["", f"Plain search reaches the same answers by reading more, {s_tok / max(1, g_tok):.1f} times the tokens in all. "
+    rows += ["", f"Plain search reaches the same answers by reading more: by the time it answers, it has {s_tok / max(1, g_tok):.1f} "
+             "times as much text in front of it, over all the questions (the final call's tokens; the earlier calls each "
+             "answer makes are not counted). "
              f"The gap is widest where a question filters or counts ({len(dated)} questions about the commits made between "
              "two posting dates, or the first one after a version): one Cypher query with a date range does what keyword "
              "search does a page of hits at a time.", ""]

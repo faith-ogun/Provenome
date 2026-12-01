@@ -145,7 +145,7 @@ Provenome started on 24 November 2026 with one paper checked by hand. Both Hyena
 
 A page made by hand proves nothing about the next paper, so the next day it became a pipeline for any arXiv id, with HyenaDNA as the test it must pass (`tests/test_hyenadna.py`). Reading the LaTeX source in place of the PDF changed what it could find: v2’s source keeps a commented-out draft of Table 4.1 that reads 91.1 (+3.5), exactly 87.6 + 3.5, which points to v1’s 87.6 being the baseline’s value in the wrong cell.
 
-Then it was measured. On 36 questions about facts no model could know, Gemini 4 Neon answered none alone and all 36 with the store. Given the same facts as text behind a keyword search it answered them too, with twice the tool calls and 3.5 times the tokens ([`evals/RESULTS.md`](./evals/RESULTS.md)). The census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
+Then it was measured. On 36 questions about facts no model could know, Gemini 4 Neon answered none alone and all 36 with the store. Given the same facts as text behind a keyword search it answered them too, with twice the tool calls and 3.5 times as much text read by the time it answered ([`evals/RESULTS.md`](./evals/RESULTS.md)). The census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
 
 ## What this is not
 

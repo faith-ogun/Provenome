@@ -16,12 +16,12 @@ HyenaDNA is the paper Provenome and its prompts were developed on; the held-out 
 
 On the 36 questions both plain search and the store answered correctly:
 
-| | Median tool calls | Tokens, all questions | Median tool calls, commits by date |
+| | Median tool calls | Context when it answered, all questions (tokens) | Median tool calls, commits by date |
 |---|---|---|---|
 | Plain search | 10 | 1,020,128 | 20.5 |
 | The Provenome store | 4.5 | 290,904 | 5 |
 
-Plain search reaches the same answers by reading more, 3.5 times the tokens in all. The gap is widest where a question filters or counts (14 questions about the commits made between two posting dates, or the first one after a version): one Cypher query with a date range does what keyword search does a page of hits at a time.
+Plain search reaches the same answers by reading more: by the time it answers, it has 3.5 times as much text in front of it, over all the questions (the final call's tokens; the earlier calls each answer makes are not counted). The gap is widest where a question filters or counts (14 questions about the commits made between two posting dates, or the first one after a version): one Cypher query with a date range does what keyword search does a page of hits at a time.
 
 | Question | Expected | Alone | Plain search | With the store |
 |---|---|---|---|---|
