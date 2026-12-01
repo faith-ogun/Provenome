@@ -79,8 +79,9 @@ def library_path(store_dir: Path | None = None) -> Path:
 
 
 def paper_stores(store_dir: Path | None = None) -> list[Path]:
-    """Every paper's store: library.rl and half-written temporary files are left out."""
-    return sorted(p for p in (store_dir or pipeline.STORE).glob("*.rl") if p.name != NAME and not p.name.startswith("."))
+    """Every paper's store: library.rl, ledger.rl and half-written temporary files are left out."""
+    return sorted(p for p in (store_dir or pipeline.STORE).glob("*.rl")
+                  if p.name not in (NAME, "ledger.rl") and not p.name.startswith("."))
 
 
 def _read(path: Path) -> tuple[dict, list[dict], list[dict]]:

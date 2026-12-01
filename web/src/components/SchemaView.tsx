@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   FileText, Layers, Table2, Hash, Quote, ShieldAlert, FolderGit2, GitCommitHorizontal, FileCode,
-  MessageSquareWarning, Package, History, NotebookPen, Laptop, Circle, Target, Tag,
+  MessageSquareWarning, Package, History, NotebookPen, Laptop, Circle, Target, Tag, MessageSquareQuote, Braces,
 } from 'lucide-react';
 
 export type SchemaLabel = { label: string; n: number; properties: string[] };
@@ -27,6 +27,8 @@ export const LABEL_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
   Result: { icon: Target, color: 'orange' },
   Report: { icon: Hash, color: 'k-data' },
   Name: { icon: Tag, color: 'k-claim' },
+  Answer: { icon: MessageSquareQuote, color: 'k-claim' },
+  Query: { icon: Braces, color: 'k-code' },
 };
 export const look = (label: string) => LABEL_LOOK[label] ?? { icon: Circle, color: 'faint' };
 
@@ -39,6 +41,8 @@ const PLACE: Record<string, [number, number]> = {
   File: [720, 548], Revision: [950, 548],
   // the library store
   Result: [550, 290], Report: [550, 100], Name: [950, 290],
+  // the ledger store
+  Answer: [110, 290], Query: [390, 290],
 };
 const SPARE: [number, number][] = [[110, 290], [110, 548], [390, 548]];
 /* Edges that would cross a box if drawn straight bend around it. */

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from provenome.ask import ask  # noqa: E402
+from provenome.ledger import keys, reads  # noqa: E402
 
 QUESTIONS = [
     "Which numbers changed between the first and last version, and by how much?",
@@ -50,6 +51,7 @@ def main() -> int:
     out_dir = ROOT / "store" / "answers"
     out_dir.mkdir(parents=True, exist_ok=True)
     locks: dict[str, threading.Lock] = {}
+    read_lock = threading.Lock()
     cross = "--cross" in sys.argv
     jobs = [(a, CROSS) for a in committed() if shared(a)] if cross else [(a, q) for a in committed() for q in QUESTIONS]
     if "--all" not in sys.argv:  # resumed: ask only what has no saved answer yet
@@ -65,9 +67,11 @@ def main() -> int:
         r = ask(ROOT / "store" / f"{arxiv}.rl", lock, q)
         print(f"{arxiv} {round(time.time() - t0)}s {'ok' if r.get('answer') else 'FAILED ' + str(r.get('error'))[:120]} | {q[:50]}", flush=True)
         if r.get("answer"):
+            with read_lock:  # Relate allows one connection per store per process
+                read = keys(reads(ROOT / "store", arxiv, list(zip(r.get("queries", []), r.get("outputs", [])))))
             results[arxiv].append({"question": q, "answer": r["answer"], "queries": r.get("queries", []),
                                    "model": r.get("model"), "asked": time.strftime("%Y-%m-%d", time.gmtime()),
-                                   "seconds": round(time.time() - t0, 1)})
+                                   "seconds": round(time.time() - t0, 1), "reads": read})
 
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(one, jobs))

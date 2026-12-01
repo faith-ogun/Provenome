@@ -41,6 +41,8 @@ export type NumberDetail = {
   repo: string | null;
   elsewhere: Elsewhere[];
   elsewhere_cypher: string[];
+  asked: Asked[];
+  asked_cypher: string[];
   cypher: string[];
 };
 /** The same result in another paper, from the library store. A verdict compares a report with the paper that introduced the method. */
@@ -104,3 +106,9 @@ export const shortName = (p: { method?: string | null; title: string }) => {
 /** A draft value that disagrees with what was printed in the same version. */
 export const draftDiffers = (n: { values: CellValue[]; drafts: CellValue[] }) =>
   n.drafts.some((d) => { const p = n.values.find((v) => v.version === d.version); return d.value != null && p?.value != null && Math.abs(p.value - d.value) > 0.05; });
+
+/** An answer from Ask whose queries read a number (from the ledger store). */
+export type Asked = { question: string; asked: string; model: string; saved: boolean; arxiv: string; paper: string | null; queries: number };
+
+/** A number an answer's queries read, linked to its page. */
+export type ReadNumber = { arxiv: string; id: string; slug: string; table: string | null; row: string; column: string; changed: boolean };

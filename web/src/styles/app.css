@@ -553,6 +553,7 @@ svg.schema { display: block; width: 100%; min-width: 860px; height: auto; }
 table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .qgrid th { position: sticky; top: 0; text-align: left; font-weight: 700; color: var(--muted); background: var(--page); padding: 10px 12px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 .qgrid td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; max-width: 420px; overflow-wrap: anywhere; }
+.qgrid td.nowrap { white-space: nowrap; }
 .qgrid tr:hover td { background: var(--hover); }
 .qnode { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .qnode-label { font-family: var(--mono); font-size: 13.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--page); border: 1px solid currentColor; }
@@ -641,3 +642,15 @@ table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .saved-q { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 17px; }
 .saved .disclose { width: 100%; box-sizing: border-box; }
 .saved-body { padding-top: 12px; }
+
+/* Ask: the numbers an answer's queries read */
+.read-numbers { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.read-numbers p { margin: 0 0 10px; }
+.read-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.read-chip { all: unset; cursor: pointer; display: inline-block; padding: 6px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; line-height: 1.4; color: var(--ink); max-width: 100%; box-sizing: border-box; overflow-wrap: break-word; }
+.read-chip:hover { background: var(--hover); }
+.read-chip.moved { border-color: var(--moved); background: var(--moved-soft); }
+.read-chip.more { font-weight: 700; color: var(--orange-ink); }
+.asked-row { grid-template-areas: 'paper' 'chip'; grid-template-columns: minmax(0, 1fr); }
+.asked-row .muted { grid-area: chip; }
+.more-link { padding: 4px 10px; }

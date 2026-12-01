@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useMatch } from 'react-router-dom';
-import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles, Network, GitCompareArrows, ScanSearch } from 'lucide-react';
+import { LayoutDashboard, Table2, History, ShieldAlert, Laptop, ChevronRight, CalendarClock, Library, Plus, FileText, Sparkles, Network, GitCompareArrows, ScanSearch, Waypoints } from 'lucide-react';
 import { useApi, day, shortName, type Overview, type PaperSummary } from '../api';
 import { useAsOf } from '../state';
 
@@ -63,6 +63,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/census" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <ScanSearch size={20} />Census
           </NavLink>
+          <NavLink to="/ledger" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <Waypoints size={20} />Ledger
+          </NavLink>
         </nav>
         <nav className="nav-group papers" aria-label="Papers in the library">
           {lib.data?.papers.map((p) => (
@@ -85,6 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {pathname.startsWith('/across') && <><ChevronRight size={16} /><Link to="/across">Across papers</Link></>}
             {pathname === '/across/explore' && <><ChevronRight size={16} /><b>Explore</b></>}
             {pathname === '/census' && <><ChevronRight size={16} /><b>Census</b></>}
+            {pathname === '/ledger' && <><ChevronRight size={16} /><b>Ledger</b></>}
           </div>
           {arxiv && versions.length > 1 && (
             <div className="asof">

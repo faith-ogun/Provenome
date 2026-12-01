@@ -80,10 +80,12 @@ export function ExplorePage({ store }: { store?: string }) {
     <>
       <div className="page-head">
         <span className="eyebrow">Explore</span>
-        <h1>{n(data.nodes)} nodes and {n(data.relationships)} relationships in one file</h1>
+        <h1>{store === 'ledger' ? ledgerHeading(data.labels) : <>{n(data.nodes)} nodes and {n(data.relationships)} relationships in one file</>}</h1>
         <p>
           {store === 'library'
             ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the library’s Relate store, rebuilt from every paper’s store when the server starts and when a paper is added. It links the same result across papers.</>
+            : store === 'ledger'
+            ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the ledger: every answer Ask has given, each query it ran, and the numbers those queries read, with their values in every version. It is rebuilt from <code className="path">store/answers/</code> when the server starts and after every answer, so when a paper posts a version that changes a number, the answers that relied on it can be found.</>
             : <><code className="path">{data.file}</code> ({size(data.bytes)}) is this paper’s Relate store, committed with the code. Every page here reads it with Cypher.</>}
           {' '}Click a box or a relationship to query it, or write your own below.
         </p>
@@ -194,7 +196,7 @@ function ResultView({ result, expected }: { result: Result | null; expected?: un
           <table className="qgrid">
             <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>
-              {rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}><Value v={r[c]} /></td>)}</tr>)}
+              {rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c} className={short(r[c]) ? 'nowrap' : undefined}><Value v={r[c]} /></td>)}</tr>)}
             </tbody>
           </table>
         </div>
@@ -202,6 +204,9 @@ function ResultView({ result, expected }: { result: Result | null; expected?: un
     </div>
   );
 }
+
+/** A short single value (a name, a date, a number) is kept on one line rather than broken mid-word. */
+const short = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).length <= 16;
 
 const MAIN = ['row', 'name', 'title', 'phrase', 'caption', 'path', 'short', 'id', 'number', 'url'];
 
@@ -226,4 +231,10 @@ function Value({ v }: { v: unknown }) {
   }
   if (Array.isArray(o.nodes)) return <span className="mono small">path of {(o.nodes as unknown[]).length} nodes</span>;
   return <span className="mono small">{JSON.stringify(o)}</span>;
+}
+
+/** The ledger's heading: what it holds, in its own words. */
+function ledgerHeading(labels: { label: string; n: number }[]) {
+  const c = (l: string) => labels.find((x) => x.label === l)?.n ?? 0;
+  return `${c('Answer').toLocaleString('en-GB')} answers, ${c('Query').toLocaleString('en-GB')} queries and the ${c('Number').toLocaleString('en-GB')} numbers they read`;
 }

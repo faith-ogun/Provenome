@@ -10,6 +10,7 @@ import json
 import re
 from functools import lru_cache
 
+from .ledger import STALE
 from .pipeline import ROOT
 
 EXAMPLES = [
@@ -116,6 +117,57 @@ RETURN n.name AS method, p.title AS introduced_in, count(x) AS results_shared"""
 ]
 
 
+LEDGER_EXAMPLES = [
+    {
+        "title": "Every answer, with the queries it ran and the numbers they read",
+        "kind": "paper",
+        "cypher": """MATCH (a:Answer)-[:ABOUT]->(p:Paper)
+OPTIONAL MATCH (a)-[:RAN]->(q:Query)
+OPTIONAL MATCH (q)-[:READ]->(n:Number)
+RETURN p.method AS paper, a.question AS question, a.asked AS asked, count(DISTINCT q) AS queries,
+       count(DISTINCT n) AS numbers_read
+ORDER BY paper, question""",
+    },
+    {
+        "title": "Answers that read a number which changed between versions",
+        "kind": "changed",
+        "cypher": """MATCH (a:Answer)-[:RAN]->(:Query)-[:READ]->(n:Number {changed: true})-[:IN]->(p:Paper)
+RETURN p.method AS paper, a.question AS question, count(DISTINCT n) AS changed_numbers_read
+ORDER BY changed_numbers_read DESC""",
+    },
+    {
+        "title": "Answers given before a version that changed a number they read",
+        "kind": "draft",
+        "cypher": STALE,
+    },
+    {
+        "title": "The numbers answers read most",
+        "kind": "graph",
+        "cypher": """MATCH (a:Answer)-[:RAN]->(:Query)-[:READ]->(n:Number)-[:IN]->(p:Paper)
+RETURN p.method AS paper, n.table AS table, n.row AS row, n.column AS column, count(DISTINCT a) AS answers
+ORDER BY answers DESC, paper
+LIMIT 25""",
+    },
+    {
+        "title": "Answers that read another paper's numbers",
+        "kind": "claim",
+        "cypher": """MATCH (a:Answer)-[:ABOUT]->(home:Paper), (a)-[:RAN]->(:Query)-[:READ]->(n:Number)-[:IN]->(other:Paper)
+WHERE other.arxiv <> home.arxiv
+RETURN home.method AS asked_about, a.question AS question, other.method AS read_from, count(DISTINCT n) AS numbers""",
+    },
+    {
+        "title": "One answer, query by query",
+        "kind": "code",
+        "cypher": """MATCH (a:Answer)-[:ABOUT]->(:Paper {method: 'HyenaDNA'})
+WITH a ORDER BY a.question LIMIT 1
+MATCH (a)-[r:RAN]->(q:Query)
+OPTIONAL MATCH (q)-[:READ]->(n:Number)
+RETURN a.question AS question, r.step AS step, q.store AS store, q.cypher AS cypher, count(n) AS numbers_read
+ORDER BY step""",
+    },
+]
+
+
 def _literal(v) -> str:
     if isinstance(v, str):
         return "'" + v.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -137,7 +189,8 @@ def _questions() -> list[dict]:
 
 
 def examples(arxiv: str) -> list[dict]:
-    out = [dict(e, source="example") for e in (LIBRARY_EXAMPLES if arxiv == "library" else EXAMPLES)]
+    chosen = {"library": LIBRARY_EXAMPLES, "ledger": LEDGER_EXAMPLES}.get(arxiv, EXAMPLES)
+    out = [dict(e, source="example") for e in chosen]
     for q in _questions():
         if q.get("store", q.get("paper")) == arxiv:
             out.append({"title": q["question"], "kind": "eval", "source": "evaluation",

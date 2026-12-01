@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .explore import inline
+from .ledger import NAME as LEDGER_NAME, keys, unique
 from .library import NAME as LIBRARY_NAME, paper_stores
 from .pipeline import STAGES, STORE, ingest
 from .sources.arxiv import parse_id
@@ -126,6 +127,25 @@ def _library_ready() -> bool:
     if not (STORE / LIBRARY_NAME).exists():
         _relink()
     return (STORE / LIBRARY_NAME).exists()
+
+
+def _reledger() -> None:
+    """Rebuild store/ledger.rl (every answer with its queries and the numbers they read) in its own process."""
+    with _lock(STORE / LEDGER_NAME):
+        subprocess.run([sys.executable, "-m", "provenome.ledger", "build", str(STORE)], cwd=ROOT,
+                       capture_output=True, timeout=600)
+
+
+def _asked_about(arxiv: str, number_id: str) -> tuple[list[dict], list[str]]:
+    """The answers whose queries read this number, from the ledger store."""
+    if not (STORE / LEDGER_NAME).exists():
+        return [], []
+    with Store("ledger") as s:
+        rows = s.rows("""
+            MATCH (n:Number {key: $key})<-[:READ]-(:Query)<-[r:RAN]-(a:Answer)-[:ABOUT]->(p:Paper)
+            RETURN a.question AS question, a.asked AS asked, a.model AS model, a.saved AS saved, a.arxiv AS arxiv,
+                   p.method AS paper, count(r) AS queries ORDER BY asked DESC, question""", key=f"{arxiv}|{number_id}")
+    return rows, s.cypher
 
 
 def _elsewhere(arxiv: str, slug: str) -> tuple[list[dict], list[str]]:
@@ -356,7 +376,8 @@ def number(arxiv: str, slug: str):
     if rebuild.get("rebuild"):
         rebuild["rebuild"]["seeds"] = json.loads(rebuild["rebuild"]["seeds"])
     elsewhere, elsewhere_cypher = _elsewhere(arxiv, slug)
-    return {**n, "elsewhere": elsewhere, "elsewhere_cypher": elsewhere_cypher, "values": values, "drafts": drafts, "appears": appears, "checks": [c["check"] for c in checks],
+    asked, asked_cypher = _asked_about(arxiv, n["number"]["id"])
+    return {**n, "elsewhere": elsewhere, "elsewhere_cypher": elsewhere_cypher, "asked": asked, "asked_cypher": asked_cypher, "values": values, "drafts": drafts, "appears": appears, "checks": [c["check"] for c in checks],
             "claims": claims, "window": window, "commits": commits, "revisions": revisions, "checkpoints": checkpoints,
             "issues": issues, "notes": [x["note"] for x in notes], "rebuild": rebuild or None, "repo": repo.get("url"),
             "cypher": s.cypher}
@@ -490,19 +511,63 @@ def answers(arxiv: str):
         f = _answers_file(arxiv, local)
         if f.exists():
             out += [dict(a, local=local) for a in json.loads(f.read_text())]
+    details = _read_details({k for a in out for q in a.get("reads") or [] for k in q})
+    for a in out:
+        a["read"] = _unique_reads(a.pop("reads", None) or [], details)
     return {"answers": out}
 
 
+def _read_details(keys: set[str]) -> dict[str, dict]:
+    """Each number an answer read ("arxiv|number id"), with what the page needs to show and link it."""
+    by_paper: dict[str, list[str]] = defaultdict(list)
+    for k in keys:
+        a, i = k.split("|", 1)
+        by_paper[a].append(i)
+    out = {}
+    for a, ids in by_paper.items():
+        try:
+            with Store(a) as s:
+                for r in s.rows("""MATCH (n:Number)-[:OF]->(t:Table) WHERE n.id IN $ids
+                                   RETURN n.id AS id, n.slug AS slug, t.number AS table, n.row AS row, n.column AS column,
+                                          coalesce(n.changed, false) AS changed""", ids=ids):
+                    out[f"{a}|{r['id']}"] = {"arxiv": a, **r}
+        except HTTPException:
+            continue
+    return out
+
+
+def _unique_reads(per_query: list[list[str]], details: dict[str, dict]) -> list[dict]:
+    seen, out = set(), []
+    for q in per_query:
+        for k in q:
+            if k in details and k not in seen:
+                seen.add(k)
+                out.append(details[k])
+    return out
+
+
 def _remember(arxiv: str, question: str, result: dict) -> None:
-    """Keep every answer with the queries behind it, on this machine only."""
+    """Keep every answer with the queries behind it and the numbers they read, on this machine only, and add it to
+    the ledger store."""
+    outputs = result.pop("outputs", None) or []
     if not result.get("answer"):
         return
+    reads = []
+    try:  # in its own process: it opens the paper's store (and the library's papers), which this one may hold open
+        p = subprocess.run([sys.executable, "-m", "provenome.ledger", "reads", str(STORE), arxiv], cwd=ROOT,
+                           input=json.dumps({"items": list(zip(result.get("queries", []), outputs))}),
+                           capture_output=True, text=True, timeout=120)
+        reads = json.loads(p.stdout) if p.returncode == 0 else []
+    except (subprocess.TimeoutExpired, json.JSONDecodeError):
+        pass
+    result["read"] = unique(reads)
     f = _answers_file(arxiv, local=True)
     f.parent.mkdir(parents=True, exist_ok=True)
     kept = json.loads(f.read_text()) if f.exists() else []
     kept.insert(0, {"question": question, "answer": result["answer"], "queries": result.get("queries", []),
-                    "model": result.get("model"), "asked": time.strftime("%Y-%m-%d", time.gmtime())})
+                    "model": result.get("model"), "asked": time.strftime("%Y-%m-%d", time.gmtime()), "reads": keys(reads)})
     f.write_text(json.dumps(kept[:50], indent=1))
+    threading.Thread(target=_reledger, daemon=True).start()
 
 
 @app.post("/api/papers/{arxiv}/ask")

@@ -64,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
         from .library import build
         lib = build()  # store/library.rl links the same result across papers; it is rebuilt from the paper stores
         print(f"Library: {lib['papers']} papers, {lib['results']} results reported in two or more")
+        from .ledger import build as build_ledger
+        led = build_ledger()  # store/ledger.rl: every saved answer, its queries and the numbers they read
+        print(f"Ledger: {led['answers']} answers, {led['queries']} queries, {led['numbers']} numbers read")
         uvicorn.run("provenome.api:app", host=a.host, port=a.port, log_level="info")
         return 0
     return 1

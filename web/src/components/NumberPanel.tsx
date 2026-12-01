@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2, TerminalSquare, Library } from 'lucide-react';
-import { day, fmt, shortName, tableName, useApi, type Elsewhere, type NumberDetail, type Version } from '../api';
+import { X, Route, Laptop, Braces, TriangleAlert, CircleCheck, CircleHelp, ExternalLink, OctagonX, Share2, TerminalSquare, Library, MessageSquareQuote } from 'lucide-react';
+import { day, fmt, shortName, tableName, useApi, type Asked, type Elsewhere, type NumberDetail, type Version } from '../api';
 import { useAsOf } from '../state';
 import { KindTile, type Kind } from './kinds';
 import { Lineage } from './Lineage';
@@ -56,6 +56,7 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
           </div>
         )}
         {d.elsewhere.length > 0 && <ElsewhereCard rows={d.elsewhere} />}
+        {d.asked?.length > 0 && <AskedCard rows={d.asked} arxiv={arxiv} />}
         {fails.map((c) => (
           <Link key={c.id} to={`/papers/${arxiv}/checks`} className="flag"><OctagonX />{c.title}</Link>
         ))}
@@ -195,6 +196,22 @@ function ElsewhereCard({ rows }: { rows: Elsewhere[] }) {
           </Link>
         );
       })}
+    </div>
+  );
+}
+
+/** Answers from Ask whose queries read this number: the ledger store links each answer to what it read. */
+function AskedCard({ rows, arxiv }: { rows: Asked[]; arxiv: string }) {
+  return (
+    <div className="lin-card elsewhere">
+      <div className="else-head"><MessageSquareQuote size={22} color="var(--k-claim)" /><b>Read by {rows.length === 1 ? 'one answer' : `${rows.length} answers`} from Ask</b></div>
+      {rows.slice(0, 5).map((r, i) => (
+        <Link key={i} to={`/papers/${r.arxiv}/ask`} className="else-row asked-row">
+          <span className="else-paper">{r.question}</span>
+          <span className="muted small">{r.arxiv !== arxiv && r.paper ? `Asked of ${r.paper} · ` : ''}{r.model} · {day(r.asked)}{r.saved ? '' : ' · asked on this machine'}</span>
+        </Link>
+      ))}
+      {rows.length > 5 && <Link to="/ledger" className="muted small more-link">and {rows.length - 5} more in the ledger</Link>}
     </div>
   );
 }

@@ -42,6 +42,8 @@ store/2407.04491.rl
 store/.tmp-*
 # Built from the paper stores whenever the server starts or a paper is added (python -m provenome link).
 store/library.rl
+# Every Ask answer with its queries and the numbers they read, rebuilt from store/answers/ (python -m provenome.ledger build).
+store/ledger.rl
 
 # Local Relate experiments in research/ (Faith, 26 Nov: never commit the smoke test)
 research/relate-smoke-test/*.rl

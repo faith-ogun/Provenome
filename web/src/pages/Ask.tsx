@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
-import { useApi } from '../api';
-import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle, History, ChevronDown } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { useApi, type ReadNumber } from '../api';
+import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle, History, ChevronDown, Hash, Waypoints } from 'lucide-react';
 
-type Answer = { answer?: string; error?: string; queries: string[]; model?: string; asked?: string };
-type Saved = { question: string; answer: string; queries: string[]; model: string | null; asked: string; local: boolean };
+type Answer = { answer?: string; error?: string; queries: string[]; model?: string; asked?: string; read?: ReadNumber[] };
+type Saved = { question: string; answer: string; queries: string[]; model: string | null; asked: string; local: boolean; read?: ReadNumber[] };
 
 const SUGGESTED = [
   'Which numbers changed between the first and last version, and by how much?',
@@ -45,7 +45,7 @@ export function AskPage() {
       <div className="page-head">
         <span className="eyebrow">Ask</span>
         <h1>Ask this paper anything</h1>
-        <p>A language model answers by querying the paper’s Relate store with read-only Cypher. Every query it ran is shown under the answer, so you can check it.</p>
+        <p>A language model answers by querying the paper’s Relate store with read-only Cypher. Every query it ran is shown under the answer, so you can check it, with the numbers those queries read. Each answer is kept in <Link to="/ledger">the ledger</Link>, a Relate store of every answer, its queries and the numbers they read.</p>
         {route.data && <p className="small muted">{route.data.route ? `Answering with ${route.data.name}.` : 'No model is set up, so Ask is off. Everything else works without one.'}</p>}
       </div>
       <form className="addbox ask" onSubmit={submit}>
@@ -70,6 +70,7 @@ export function AskPage() {
         <section className="card card-pad answer-card">
           <div className="answer-text"><Formatted text={a.answer} /></div>
           <p className="muted small">{a.queries.length} quer{a.queries.length === 1 ? 'y' : 'ies'} on the store · {a.model}{a.asked ? ` · answered ${a.asked}` : ''}</p>
+          {a.read && a.read.length > 0 && <ReadNumbers read={a.read} />}
         </section>
       )}
       {a && a.queries.length > 0 && (
@@ -101,9 +102,32 @@ function SavedAnswer({ x }: { x: Saved }) {
       {open && (
         <div className="stack saved-body">
           <div className="answer-text"><Formatted text={x.answer} /></div>
+          {x.read && x.read.length > 0 && <ReadNumbers read={x.read} />}
           {x.queries.map((q, i) => <pre key={i} className="query">{q}</pre>)}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The numbers an answer's queries read, each linked to its history; numbers that changed between versions are marked. */
+function ReadNumbers({ read }: { read: ReadNumber[] }) {
+  const [all, setAll] = useState(false);
+  const changed = read.filter((r) => r.changed).length;
+  const shown = all ? read : [...read.filter((r) => r.changed), ...read.filter((r) => !r.changed)].slice(0, 12);
+  return (
+    <div className="read-numbers">
+      <p className="small"><Hash size={16} style={{ verticalAlign: -3 }} /> <b>Its queries read {read.length} number{read.length === 1 ? '' : 's'}</b>
+        {changed > 0 && <span className="muted">, {changed} of which changed between versions</span>}
+        <span className="muted"> · <Link to="/ledger"><Waypoints size={15} style={{ verticalAlign: -2 }} /> in the ledger</Link></span></p>
+      <div className="read-chips">
+        {shown.map((r) => (
+          <Link key={r.arxiv + r.id} to={`/papers/${r.arxiv}/numbers/${r.slug}`} className={`read-chip${r.changed ? ' moved' : ''}`}>
+            <span className="muted">{r.table ? `Table ${r.table}` : 'Table'}</span> {r.row} <span className="muted">·</span> {r.column}
+          </Link>
+        ))}
+        {read.length > shown.length && <button type="button" className="read-chip more" onClick={() => setAll(true)}>All {read.length}</button>}
+      </div>
     </div>
   );
 }

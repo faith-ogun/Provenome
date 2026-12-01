@@ -137,7 +137,7 @@ class _Session:
     Relate has no query timeout and a model can write a query that would run for minutes."""
 
     def __init__(self, path: Path, lock: threading.Lock):
-        self.path, self.lock, self.queries = path, lock, []
+        self.path, self.lock, self.queries, self.outputs = path, lock, [], []
 
     def run_library(self, query: str) -> str:
         """The same, on store/library.rl beside the paper's store."""
@@ -148,6 +148,11 @@ class _Session:
 
     def run(self, query: str, store: Path | None = None) -> str:
         self.queries.append(("// library store\n" if store else "") + " ".join(query.split()))
+        out = self._run(query, store)
+        self.outputs.append(out)  # what the model saw: the ledger finds the numbers each query read in it
+        return out
+
+    def _run(self, query: str, store: Path | None) -> str:
         try:
             p = subprocess.run([sys.executable, "-m", "provenome.cypher", str(store or self.path)], input=query, cwd=ROOT,
                                capture_output=True, text=True, timeout=QUERY_SECONDS)
@@ -231,6 +236,7 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
         try:
             if s is not None:
                 s.queries.clear()  # a retried attempt starts its record of queries afresh
+                s.outputs.clear()
             if search is not None:
                 search.queries.clear()
             chat = c.chats.create(model=model, config=cfg)
@@ -272,12 +278,13 @@ def answer_by_search(question: str, search, system_extra: str = "") -> dict:
         return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": search.queries}
 
 
-def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "") -> dict:
+def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "",
+           session: "_Session | None" = None) -> dict:
     """The model's answer. With a store path it may query the store; without one it answers from what it already knows.
 
     Returns {"answer", "queries", "model", "route"} or {"error", ...}.
     """
-    s = _Session(path, lock or threading.Lock()) if path else None
+    s = session or (_Session(path, lock or threading.Lock()) if path else None)
     if path:
         system_extra = f"\nThis paper's arXiv id is {path.stem.replace('_', '/')}." + system_extra
     if provider() == "gemini":
@@ -336,4 +343,8 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
 
 
 def ask(path: Path, lock: threading.Lock, question: str) -> dict:
-    return answer(question, path, lock)
+    """Answer from the paper's store; "outputs" holds what each query returned, for the ledger (not sent to the page)."""
+    s = _Session(path, lock)
+    r = answer(question, path, lock, session=s)
+    r["outputs"] = list(s.outputs)
+    return r
