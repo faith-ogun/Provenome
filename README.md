@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.3.0-one_file_per_paper-018BFF" alt="Relate 1.3.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-42_passing-2ea043" alt="42 tests passing">
+  <img src="https://img.shields.io/badge/tests-45_passing-2ea043" alt="45 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
@@ -104,9 +104,14 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 # query a store yourself
 .venv/bin/python -c "import relate; c = relate.connect('store/2306.15794.rl', read_only=True); print([dict(r) for r in c.execute('MATCH (n:Number) WHERE n.changed RETURN count(n) AS changed')])"
 
+# give an AI agent read-only access to the library over MCP (Claude Code shown; any MCP client works)
+claude mcp add provenome -- "$PWD/mcp.sh"
+
 # the tests, including the HyenaDNA scorecard
 .venv/bin/python -m pytest tests
 ```
+
+The MCP server (`provenome/mcp_server.py`) offers ten read-only tools that call the same functions as the site: `list_papers`, `paper_overview`, `find_numbers`, `number_history`, `paper_checks`, `search_library`, `shared_results`, `census_summary`, `get_schema` and `read_cypher`. Every answer carries the Cypher it ran. For Claude Desktop, add `"provenome": {"command": "/path/to/Provenome/mcp.sh"}` under `mcpServers` in its configuration file.
 
 No account, key or server is needed: the committed stores open offline, and adding a paper only needs the network. Ask is the one optional part. It uses Gemini on Google Cloud (set `PROVENOME_GCP_PROJECT`, signed in with `gcloud auth application-default login`) or Claude through the Anthropic API (set `ANTHROPIC_API_KEY`).
 
@@ -150,6 +155,7 @@ provenome/          the pipeline, the checks, the Relate writer, the API and the
   latex.py          tables from LaTeX, printed and commented out
   align.py          each number matched across versions
   library.py        store/library.rl: the same result across papers, and full-text search
+  mcp_server.py     the library for AI agents over MCP (./mcp.sh starts it)
 web/                the site: React, TypeScript, Vite (web/dist, the built site, is committed)
 store/              one Relate store per paper, committed for judges
   attachments/      rebuilds and hand-checked notes, each with its source
@@ -158,6 +164,7 @@ census/             the 93-paper census: the paper list, the scripts and the res
 tests/              the store, API, library and census, the table reader, and the HyenaDNA scorecard
 docs/SPEC.md        the build spec
 run.sh              one command: set up and serve on port 8000
+Dockerfile, deploy/  the hosted copy: Cloud Run behind Firebase Hosting
 assets/readme/      the logo and the GIF above
 ```
 

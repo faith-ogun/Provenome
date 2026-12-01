@@ -3,6 +3,7 @@
   python -m provenome ingest 2306.15794     build store/2306.15794.rl from arXiv, GitHub and Hugging Face
   python -m provenome serve                 the site and API on http://localhost:8000
   python -m provenome link                  rebuild store/library.rl, which links the same result across papers
+  python -m provenome mcp                   the library as an MCP server (stdio) for Claude, Gemini CLI or Cursor
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("papers", nargs="+", help="arXiv ids or links")
     lnk = sub.add_parser("link", help="rebuild store/library.rl from every paper's store")
     lnk.add_argument("--store", help="the folder of paper stores (default: store/)")
+    sub.add_parser("mcp", help="serve the library to AI agents over MCP (stdio)")
     srv = sub.add_parser("serve", help="serve the site and API")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument("--host", default="127.0.0.1")
@@ -38,6 +40,13 @@ def main(argv: list[str] | None = None) -> int:
         lib = build(Path(a.store) if a.store else None)
         print(f"{lib['store']}: {lib['papers']} papers, {lib['results']} results shared by two or more, "
               f"{lib['links']} compared with the method's own paper {lib['verdicts']}")
+        return 0
+    if a.cmd == "mcp":
+        from .library import build, current
+        if not current():
+            build()
+        from .mcp_server import main as serve_mcp
+        serve_mcp()
         return 0
     if a.cmd == "serve":
         import uvicorn
