@@ -8,6 +8,7 @@ connection per store at a time in a process, so reads of one store are serialise
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -17,8 +18,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import relate
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -30,6 +31,24 @@ from .sources.arxiv import parse_id
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
 app = FastAPI(title="Provenome", docs_url="/api/docs", openapi_url="/api/openapi.json")
+# The hosted copy (Cloud Run, PROVENOME_HOSTED=1) asks search engines to stay away and caps Ask per day,
+# so a public link cannot run up the model's bill. Locally neither applies.
+HOSTED = os.environ.get("PROVENOME_HOSTED") == "1"
+ASK_DAILY = int(os.environ.get("PROVENOME_ASK_DAILY", "40"))
+_asked = {"day": "", "n": 0}
+
+
+@app.middleware("http")
+async def _no_index(request: Request, call_next):
+    response = await call_next(request)
+    if HOSTED:
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    return PlainTextResponse("User-agent: *\nDisallow: /\n" if HOSTED else "User-agent: *\nAllow: /\n")
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
 
@@ -466,6 +485,14 @@ def ask_paper(arxiv: str, body: Question):
     if not q:
         raise HTTPException(400, "Type a question first.")
     path = _path(arxiv)
+    if HOSTED:
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        if _asked["day"] != today:
+            _asked.update(day=today, n=0)
+        if _asked["n"] >= ASK_DAILY:
+            raise HTTPException(429, f"This online copy answers {ASK_DAILY} questions a day, and today's are used up. "
+                                     "Every other page works, and Ask runs without a limit on your own machine (./run.sh).")
+        _asked["n"] += 1
     return ask(path, _lock(path), q[:2000])
 
 
@@ -529,7 +556,7 @@ def job(job_id: str):
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def site(path: str):
         f = DIST / path
         return FileResponse(f if path and f.is_file() else DIST / "index.html")

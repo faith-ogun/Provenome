@@ -134,3 +134,14 @@ def test_census(client: TestClient):
     assert c["all"]["papers"] == 93 and c["all"]["comparable_with_changes"] <= c["all"]["comparable"]
     assert {"iclr2024-oral", "dna"} <= set(c["by_group"]) and c["library"]["results"] > 0
     assert c["in_library"] == ["0000.00001"]
+
+
+def test_hosted_copy(client: TestClient, monkeypatch):
+    """Online (PROVENOME_HOSTED=1): no indexing, and Ask stops at the daily cap before any model is called."""
+    from provenome import api
+    monkeypatch.setattr(api, "HOSTED", True)
+    monkeypatch.setattr(api, "ASK_DAILY", 0)
+    assert "Disallow: /" in client.get("/robots.txt").text
+    assert client.get("/api/papers").headers["x-robots-tag"] == "noindex, nofollow"
+    r = client.post("/api/papers/0000.00001/ask", json={"question": "Which value changed?"})
+    assert r.status_code == 429 and "a day" in r.json()["detail"]

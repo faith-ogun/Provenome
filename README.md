@@ -60,14 +60,22 @@ On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds b
 
 ## What moves on the screen
 
-"Add a paper" shows the nine stages ticking off live, each with what it found ("368 numbers in 16 tables; 70 changed between versions"). The Numbers page draws each table as the paper printed it; changed cells carry their earlier value struck through, and the switch at the top redraws the whole site as of any version. Clicking a cell opens its history: a card per version, the hidden draft if there is one, the rebuild if someone attached one, the checks that fire on it, and a Graph tab that draws its neighbourhood in the store.
+"Add a paper" shows the nine stages ticking off live, each with what it found ("368 numbers in 16 tables; 70 changed between versions"). The Numbers page draws each table as the paper printed it; changed cells carry their earlier value struck through, and the switch at the top redraws the whole site as of any version. Clicking a cell opens its history: a card per version, the hidden draft if there is one, the rebuild if someone attached one, the checks that fire on it, and a Graph tab that draws its neighbourhood in the store. Across papers lists every result that two papers share, with a search over every table in the library, and Explore draws a store’s schema and runs your own read-only Cypher on it.
+
+## What it found in 93 papers
+
+Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 DNA language models, with the benchmarks and architectures they build on. The full results are in [`census/RESULTS.md`](./census/RESULTS.md) and on the site’s Census page.
+
+- **27 of the 65 papers whose tables can be compared across versions changed at least one printed number: 833 numbers in all.** For none of them does arXiv’s comment line mention a correction.
+- **6 papers keep a commented-out draft that disagrees with the printed value** (37 numbers), and 3 fail a check on their own arithmetic.
+- **476 results appear in two or more papers.** Twelve later papers report HyenaDNA’s results, 182 values in all, and 6 of them match what HyenaDNA printed. Before you build on a published number, Provenome shows you the numbers the rest of the field reports for it.
 
 ## How it uses Relate
 
-- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`.
+- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`, and `store/library.rl` links them; it is rebuilt from the paper stores in under a second when the server starts or a paper is added.
 - **Why this mode:** a paper’s whole history fits in one file you can commit, email to a co-reviewer or attach to a review. It opens in milliseconds with no server, the site and the agent open it read-only, and the pipeline writes a fresh file and renames it into place, which respects Relate’s one-writer rule.
-- **What the graph models:** `Paper`, `Version`, `Table`, `Number`, `Claim`, `Check`, `Repo`, `Commit`, `File`, `Issue`, `Checkpoint`, `Revision`, `Rebuild` and `Note`, joined by `VALUE_IN` and `DRAFT_IN` (a number’s printed and hidden values per version), `OF`, `IN`, `CITES`, `FLAGS`, `TOUCHES`, `MENTIONS`, `REVISION`, `REBUILDS` and `ABOUT`. The question only a traversal answers: for this number, which versions disagree, which commits and checkpoint revisions fall between them, which issues name its table, and which claims rest on that table. That is four hops with a time filter on every one.
-- **Relate features in use:** Cypher with `UNWIND` batches, `EXISTS` subqueries and `UNION`; uniqueness constraints and an index on commit dates; read-only connections, which the engine enforces, so the agent’s write attempts are refused by Relate itself.
+- **What the graph models:** `Paper`, `Version`, `Table`, `Number`, `Claim`, `Check`, `Repo`, `Commit`, `File`, `Issue`, `Checkpoint`, `Revision`, `Rebuild` and `Note`, joined by `VALUE_IN` and `DRAFT_IN` (a number’s printed and hidden values per version), `OF`, `IN`, `CITES`, `FLAGS`, `TOUCHES`, `MENTIONS`, `REVISION`, `REBUILDS` and `ABOUT`. The question only a traversal answers: for this number, which versions disagree, which commits and checkpoint revisions fall between them, which issues name its table, and which claims rest on that table. That is four hops with a time filter on every one. The library store adds `Result`, `Report`, `Name` and `Table` nodes: each paper’s value for the same result is a `Report` `OF` that `Result`, and `SAME_RESULT {verdict}` compares another paper’s report with every version of the paper that introduced the method.
+- **Relate features in use:** Cypher with `UNWIND` batches, `EXISTS` subqueries and `UNION`; a full-text (BM25) index over every table’s caption and row and column names, searched and then traversed in one statement (`SEARCH t IN (FULLTEXT INDEX table_text FOR $text LIMIT 25)`, then `MATCH (t)-[:IN]->(p:Paper)`); the schema procedures behind the Explore page; uniqueness constraints and an index on commit dates; read-only connections, which the engine enforces, so the agent’s write attempts are refused by Relate itself.
 
 ## Architecture
 
@@ -121,13 +129,11 @@ Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licenc
 
 ## The journey
 
-The project began on 24 November 2026 as mock-ups on real data, built to choose a direction by looking. The direction was HyenaDNA, checked by hand first: both arXiv PDFs compared cell by cell (14 of 17 HyenaDNA values in Table 4.2 changed, plus 4 of 8 in Table 4.1), the repository’s 44 commits read, and the issues that report failures to reproduce. Then one number was rebuilt on a laptop from public parts only: Coding vs Intergenomic came out at 90.46 ± 0.06 over three seeds after ten epochs, on an Apple M4 in about fifteen minutes a seed, against 87.6 printed in v1 and 91.3 in v2.
+Provenome started on 24 November 2026 with one paper checked by hand. Both HyenaDNA PDFs were compared cell by cell, the repository’s commits and issues were read, and one number was rebuilt on a laptop from public parts: Coding vs Intergenomic came out at 90.46 ± 0.06 over three seeds, against 87.6 printed in v1 and 91.3 in v2.
 
-The first site showed that one paper, assembled by hand. A paper typed in by hand proves nothing about the next one, so on 25 November the product was rebuilt as a pipeline that takes any arXiv id, with HyenaDNA kept as the test it must pass: `tests/test_hyenadna.py` asks the pipeline to rediscover the hand-checked facts, and it does. Reading the LaTeX source in place of the PDF turned out to matter more than expected. It is how Provenome found the commented-out draft of Table 4.1 that reads 91.1 (+3.5), which is exactly 87.6 + 3.5 and the strongest evidence that v1’s 87.6 was the baseline’s value pasted into the wrong cell.
+A page made by hand proves nothing about the next paper, so the next day it became a pipeline for any arXiv id, with HyenaDNA as the test it must pass (`tests/test_hyenadna.py`). Reading the LaTeX source in place of the PDF changed what it could find: v2’s source keeps a commented-out draft of Table 4.1 that reads 91.1 (+3.5), exactly 87.6 + 3.5, which points to v1’s 87.6 being the baseline’s value in the wrong cell.
 
-The checks were tuned against the other papers. The first run flagged 74 bold cells in BEND and 242 "two values" warnings in RealMLP; reading them showed bold that marks the best of one group, and appendix tables run under different settings. The bold check now follows whichever direction a table bolds in and reports one note per table, and the two-values check fires only when the main text and an appendix disagree, which is HyenaDNA’s case. A cold ingest of HyenaDNA, network included, takes 7.6 seconds on the same Mac.
-
-The evaluation came last. Each question asks for a fact a model cannot have learned, such as a cell's value in one arXiv version or the number of commits between two posting dates, and its answer comes from a Cypher query kept beside it. On 25 November 2026 Gemini 4 Neon on Google Cloud answered 29 of 29 correctly with the store and 0 of 29 alone, where it said each time that it did not know; with the store the median answer took 4 queries and 27 seconds. The first run, on 34 questions, scored 32. One miss was a wrong question: Mamba's v1 is on arXiv as a PDF only, so "how many numbers changed since v1" compared nothing, and the set now compares from the first version whose tables were read. The other was RealMLP's change count, where the model used up its 14 tool calls before answering; RealMLP's store is kept out of git, so its questions left the set and anyone who clones the repository can rerun every one. That run also showed that a query the model writes can run for minutes, since Relate has no query timeout, so each one now runs in a child process that is stopped after 20 seconds.
+Then it was measured. Gemini 4 Neon answered 29 of 29 questions correctly with the store and 0 of 29 without it ([`evals/RESULTS.md`](./evals/RESULTS.md)), and the census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
 
 ## What this is not
 
@@ -143,14 +149,16 @@ provenome/          the pipeline, the checks, the Relate writer, the API and the
   sources/          arXiv, GitHub and Hugging Face
   latex.py          tables from LaTeX, printed and commented out
   align.py          each number matched across versions
-web/                the site: React, TypeScript, Vite
+  library.py        store/library.rl: the same result across papers, and full-text search
+web/                the site: React, TypeScript, Vite (web/dist, the built site, is committed)
 store/              one Relate store per paper, committed for judges
   attachments/      rebuilds and hand-checked notes, each with its source
 evals/              questions about the papers, with the Cypher behind each answer
-tests/              the store and API, the table reader, and the HyenaDNA scorecard
+census/             the 93-paper census: the paper list, the scripts and the results
+tests/              the store, API, library and census, the table reader, and the HyenaDNA scorecard
 docs/SPEC.md        the build spec
 run.sh              one command: set up and serve on port 8000
-assets/readme/      the logo and the screenshot above
+assets/readme/      the logo and the GIF above
 ```
 
 ## Stack
