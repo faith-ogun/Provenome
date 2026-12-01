@@ -244,7 +244,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
     that stops (a network error, a closed laptop) resumes where it left off."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    from .ask import answer, route_name
+    from .ask import answer, answer_by_search, route_name
 
     qs = json.loads((EVALS / "questions.json").read_text())["questions"]
     if papers:
@@ -260,7 +260,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
         saved = json.loads(partial.read_text())
         if saved.get("route") == route:
             done = {r["id"]: r for r in saved["results"]}
-    lost = lambda r: any(r.get(c, {}).get("error") for c in ("alone", "with_store"))
+    lost = lambda r: any(r.get(c, {}).get("error") or c not in r for c in ("alone", "with_store", "search"))
     stale = lambda q: done[q["id"]].get("question") != q["question"] or done[q["id"]].get("expected") != q["answer"]
     todo = [q for q in qs if q["id"] not in done or lost(done[q["id"]]) or stale(q)]
     print(f"{len(done)} answered already, {len(todo)} to go, through {route}", flush=True)
@@ -268,10 +268,17 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
     save_lock = threading.Lock()
 
     def one(q: dict) -> dict:
-        row = {"id": q["id"], "question": q["question"], "expected": q["answer"]}
-        for cond, path in (("alone", None), ("with_store", STORE / f"{q['paper']}.rl")):
+        row = dict(done.get(q["id"], {}), id=q["id"], question=q["question"], expected=q["answer"])
+        for cond, path in (("alone", None), ("with_store", STORE / f"{q['paper']}.rl"), ("search", None)):
+            if cond in row and not row[cond].get("error") and not stale(q):
+                continue  # resumed: this condition was answered already
             t0 = time.time()
-            r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL)
+            if cond == "search":
+                from .flat import Search, documents
+                r = answer_by_search(q["question"] + FINAL, Search(documents(STORE / f"{q['paper']}.rl", STORE / "library.rl")),
+                                     system_extra=FINAL)
+            else:
+                r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL)
             if r.get("error"):
                 row[cond] = {"correct": False, "final": "", "error": r["error"], "queries": len(r.get("queries", [])),
                              "seconds": round(time.time() - t0, 1)}
@@ -288,11 +295,12 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
                 done[row["id"]] = row
                 partial.write_text(json.dumps({"route": route, "results": list(done.values())}, indent=2))
             mark = lambda c: "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
-            print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, with the store {mark('with_store')}", flush=True)
+            print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, plain search {mark('search')}, "
+                  f"with the store {mark('with_store')}", flush=True)
 
     results = [done[q["id"]] for q in qs if q["id"] in done]
-    errors = sum(1 for r in results for c in ("alone", "with_store") if r[c].get("error"))
-    score = {c: sum(r[c]["correct"] for r in results) for c in ("alone", "with_store")}
+    errors = sum(1 for r in results for c in ("alone", "with_store", "search") if r.get(c, {}).get("error"))
+    score = {c: sum(r.get(c, {}).get("correct", False) for r in results) for c in ("alone", "with_store", "search")}
     public = re.sub(r" \([^)]*\)$", "", route)  # the saved report leaves out the Google Cloud project id
     report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": public, "n": len(results),
               "score": score, "errors": errors, "results": results}
@@ -306,27 +314,46 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
 
 def _markdown(r: dict) -> str:
     model = r["route"].split(" on ")[0]
-    ws = [x["with_store"] for x in r["results"] if not x["with_store"].get("error")]
+    res = r["results"]
+    ws = [x["with_store"] for x in res if not x["with_store"].get("error")]
+    has_search = any("search" in x for x in res)
+
+    def correct(rows, cond):
+        return sum(1 for x in rows if x.get(cond, {}).get("correct"))
+
     lines = [f"# Evaluation results", "",
              f"Run {r['when']} through {r['route']}, {r['n']} questions"
              + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get('errors') else "") + ".", "",
              "Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count "
-             "between two posting dates, a hidden LaTeX draft. Its answer comes from the Cypher query kept beside it in "
-             "`questions.json`. The model answers every question twice, once alone and once with two read-only tools on the "
-             "paper's Relate store, and ends with a `FINAL:` line that code grades. Questions cover only the stores committed "
-             "to the repository, so anyone can rerun them with `python -m provenome.evaluate run`.", ""]
+             "between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes "
+             "from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. The model "
+             "answers each question three ways: alone; with **plain search**, the same facts as short text documents "
+             "(`provenome/flat.py`: every number with its value in each version, every commit, issue, check and other papers' "
+             "reports) behind a keyword search, so it can read everything but follow no relationship; and **with the "
+             "Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions "
+             "cover only the stores committed to the repository, so anyone can rerun them with "
+             "`python -m provenome.evaluate run`.", ""]
     if ws:
         lines += [f"With the store, the median answer took {statistics.median(w['queries'] for w in ws):g} queries and "
                   f"{statistics.median(w['seconds'] for w in ws):.0f} seconds.", ""]
-    lines += [
-             f"| | Correct |", "|---|---|",
-             f"| {model} alone | {r['score']['alone']} of {r['n']} |",
-             f"| {model} with the Provenome store | {r['score']['with_store']} of {r['n']} |", "",
-             "| Question | Expected | Alone | With the store |", "|---|---|---|---|"]
-    for x in r["results"]:
+    held = [x for x in res if not x["id"].startswith("2306.15794:")]
+    conds = [("alone", f"{model} alone")] + ([("search", f"{model} with plain search")] if has_search else []) + \
+            [("with_store", f"{model} with the Provenome store")]
+    lines += ["| | All questions | Held out (not HyenaDNA) |", "|---|---|---|"]
+    for c, label in conds:
+        lines.append(f"| {label} | {correct(res, c)} of {len(res)} | {correct(held, c)} of {len(held)} |")
+    lines += ["", "HyenaDNA is the paper Provenome and its prompts were developed on; the held-out column leaves its "
+              "questions out.", ""]
+    head = "| Question | Expected | Alone |" + (" Plain search |" if has_search else "") + " With the store |"
+    lines += [head, "|---|---|---|" + ("---|" if has_search else "") + "---|"]
+    for x in res:
         exp = ", ".join(map(str, x["expected"])) if isinstance(x["expected"], list) else str(x["expected"])
-        mark = lambda c: "error" if x[c].get("error") else ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
-        lines.append(f"| {x['id']} | {exp} | {mark('alone')} | {mark('with_store')} |")
+
+        def mark(c):
+            if c not in x:
+                return "not run"
+            return "error" if x[c].get("error") else ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
+        lines.append(f"| {x['id']} | {exp} | {mark('alone')} |" + (f" {mark('search')} |" if has_search else "") + f" {mark('with_store')} |")
     return "\n".join(lines) + "\n"
 
 
@@ -350,7 +377,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
         return 0
     rep = run(a.limit, a.papers)
-    print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. With the store: {rep['score']['with_store']} of {rep['n']}.")
+    print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. Plain search: {rep['score'].get('search', 0)} of {rep['n']}. "
+          f"With the store: {rep['score']['with_store']} of {rep['n']}.")
     return 0
 
 

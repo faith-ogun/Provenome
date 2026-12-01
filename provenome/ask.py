@@ -72,6 +72,13 @@ caption}})-[:IN]->(:Paper). This paper's reports: MATCH (r:Report {{paper: '<its
 asks what other papers report."""
 
 
+SEARCH_SYSTEM = """You answer questions about machine-learning papers from a collection of short text documents: the
+paper's numbers (each with its printed value in every arXiv version and any commented-out draft), tables, versions,
+commits, issues, checks, checkpoints and notes, and other papers' reports of the same results. Your only tool is
+search_text, a keyword search that returns the best-matching documents. Search as often as you need. Answer only from
+what the documents say; if they do not hold the answer, say so. Write plain British English."""
+
+
 def load_env() -> None:
     """Read KEY=VALUE lines from .env at the repository root, without overriding the environment."""
     f = ROOT / ".env"
@@ -169,7 +176,7 @@ def _explain(e: Exception, route: str) -> str:
     return f"No model is set up. Set PROVENOME_GCP_PROJECT (Gemini on Google Cloud) or ANTHROPIC_API_KEY (Claude). ({type(e).__name__}: {e})"
 
 
-def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> dict:
+def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None) -> dict:
     """Gemini on Vertex AI. With a session it may call the two read-only tools; the SDK runs the loop."""
     import httpx
     from google import genai
@@ -180,7 +187,20 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> di
     route = route_name()
     c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"),
                      http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))  # a hung request fails and is retried
-    if s is None:
+    if search is not None:
+        def search_text(query: str, limit: int = 10) -> str:
+            """Keyword search over the documents; returns the best matches as JSON.
+
+            Args:
+                query: Words to look for, such as a table number, a row or column name, a date or a commit message.
+                limit: How many documents to return, at most 25.
+            """
+            return search.search(query, limit)
+
+        cfg = types.GenerateContentConfig(
+            system_instruction=SEARCH_SYSTEM + system_extra, tools=[search_text],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
+    elif s is None:
         cfg = types.GenerateContentConfig(system_instruction=ALONE + system_extra)
     else:
         def run_cypher(query: str) -> str:
@@ -211,6 +231,8 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> di
         try:
             if s is not None:
                 s.queries.clear()  # a retried attempt starts its record of queries afresh
+            if search is not None:
+                search.queries.clear()
             r = c.chats.create(model=model, config=cfg).send_message(question)
             break
         except (errors.APIError, httpx.TransportError) as e:
@@ -228,8 +250,19 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str) -> di
                    404: f"{route} does not have the model {model}."}.get(code, f"{route} returned {code}: {e.message}")
             return {"error": msg, "queries": s.queries if s else [], "route": route}
     u = r.usage_metadata
-    return {"answer": (r.text or "").strip(), "queries": s.queries if s else [], "model": model, "route": route,
+    return {"answer": (r.text or "").strip(), "queries": search.queries if search is not None else (s.queries if s else []),
+            "model": model, "route": route,
             "usage": {"input": getattr(u, "prompt_token_count", None), "output": getattr(u, "candidates_token_count", None)}}
+
+
+def answer_by_search(question: str, search, system_extra: str = "") -> dict:
+    """The plain-search comparison: the same facts as text documents (provenome.flat), with keyword search only."""
+    if provider() != "gemini":
+        return {"error": "The plain-search comparison runs on Gemini (set PROVENOME_GCP_PROJECT).", "queries": []}
+    try:
+        return _answer_gemini(question, None, system_extra, search=search)
+    except Exception as e:
+        return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": search.queries}
 
 
 def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "") -> dict:
