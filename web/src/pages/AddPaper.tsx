@@ -49,12 +49,16 @@ export function AddPaperPage() {
   useEffect(() => {
     if (!id) return;
     let stop = false;
+    // Each poll waits until a stage moves (up to 25 seconds), so the page updates at once and, on Cloud Run, an
+    // open request keeps the server's CPU on for the reading going on in the background.
+    let since = -1;
     const tick = async () => {
       try {
-        const j = await getJSON<Job>(`/api/jobs/${id}`);
+        const j = await getJSON<Job>(`/api/jobs/${id}?since=${since}&wait=25`);
         if (stop) return;
         setJob(j);
-        if (j.status === 'running') setTimeout(tick, 700);
+        since = j.v ?? since;
+        if (j.status === 'running') setTimeout(tick, 50);
       } catch { if (!stop) setTimeout(tick, 1500); }
     };
     tick();

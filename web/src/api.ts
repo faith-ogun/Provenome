@@ -53,7 +53,7 @@ export type Elsewhere = {
 };
 export type Verdict = 'latest' | 'earlier' | 'different';
 export type TimelineEvent = { kind: 'paper' | 'code' | 'checkpoint' | 'issue' | 'rebuild'; date: string; title: string; ref: string; url: string | null; detail: string };
-export type Job = { id: string; arxiv: string; status: 'running' | 'done' | 'failed'; error?: string; stages: { key: string; label: string; status: string; detail: string }[]; result?: { store: string; seconds: number } };
+export type Job = { id: string; arxiv: string; status: 'running' | 'done' | 'failed'; v?: number; error?: string; stages: { key: string; label: string; status: string; detail: string }[]; result?: { store: string; seconds: number } };
 
 export async function getJSON<T>(path: string): Promise<T> {
   const r = await fetch(path);

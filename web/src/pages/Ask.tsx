@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useApi, type ReadNumber } from '../api';
+import { getJSON, useApi, type ReadNumber } from '../api';
 import { Sparkles, ArrowRight, Braces, KeyRound, LoaderCircle, History, ChevronDown, Hash, Waypoints } from 'lucide-react';
 
 type Answer = { answer?: string; error?: string; queries: string[]; model?: string; asked?: string; read?: ReadNumber[] };
+type AskJob = { id: string; status: 'running' | 'done' | 'failed'; v: number; result?: Answer; error?: string };
 type Saved = { question: string; answer: string; queries: string[]; model: string | null; asked: string; local: boolean; read?: ReadNumber[] };
 
 const SUGGESTED = [
@@ -30,8 +31,22 @@ export function AskPage() {
     if (route.data && !route.data.route && before) { setA({ ...before, model: before.model ?? undefined }); return; }
     setBusy(true);
     try {
-      const r = await fetch(`/api/papers/${arxiv}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
-      setA(await r.json());
+      // The answer is worked out in the background and followed in steps of up to 25 seconds, so a long answer
+      // never meets a proxy's time limit (Firebase Hosting cuts requests at 60 seconds).
+      const r = await fetch(`/api/papers/${arxiv}/asks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+      if (!r.ok) { setErr((await r.json().catch(() => null))?.detail ?? `${r.status} ${r.statusText}`); return; }
+      let job: AskJob = await r.json();
+      let misses = 0;
+      while (job.status === 'running') {
+        try {
+          job = await getJSON<AskJob>(`/api/asks/${job.id}?since=${job.v}&wait=25`);
+          misses = 0;
+        } catch (e) {
+          if (++misses > 5) throw e;
+          await new Promise((ok) => setTimeout(ok, 2000));
+        }
+      }
+      setA(job.status === 'done' && job.result ? job.result : { error: job.error ?? 'The answer failed.', queries: [] });
       saved.reload();
     } catch (e) {
       setErr(String((e as Error).message));

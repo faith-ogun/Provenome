@@ -588,14 +588,15 @@ def _remember(arxiv: str, question: str, result: dict) -> None:
     kept.insert(0, {"question": question, "answer": result["answer"], "queries": result.get("queries", []),
                     "model": result.get("model"), "asked": time.strftime("%Y-%m-%d", time.gmtime()), "reads": keys(reads)})
     f.write_text(json.dumps(kept[:50], indent=1))
-    threading.Thread(target=_reledger, daemon=True).start()
+    if HOSTED:  # on Cloud Run the CPU is off once no request is open, so rebuild before the answer is handed back
+        _reledger()
+    else:
+        threading.Thread(target=_reledger, daemon=True).start()
 
 
-@app.post("/api/papers/{arxiv}/ask")
-def ask_paper(arxiv: str, body: Question):
-    """Claude answers from the store with read-only Cypher; the queries it ran come back too."""
-    from .ask import ask
-    q = body.question.strip()
+def _question(arxiv: str, body: Question) -> tuple[Path, str]:
+    """The store and the question, after the online copy's daily cap."""
+    q = body.question.strip()[:2000]
     if not q:
         raise HTTPException(400, "Type a question first.")
     path = _path(arxiv)
@@ -607,9 +608,50 @@ def ask_paper(arxiv: str, body: Question):
             raise HTTPException(429, f"This online copy answers {ASK_DAILY} questions a day, and today's are used up. "
                                      "Every other page works, and Ask runs without a limit on your own machine (./run.sh).")
         _asked["n"] += 1
-    result = ask(path, _lock(path), q[:2000])
-    _remember(arxiv, q[:2000], result)
+    return path, q
+
+
+@app.post("/api/papers/{arxiv}/ask")
+def ask_paper(arxiv: str, body: Question):
+    """The model answers from the store with read-only Cypher; the queries it ran come back too. One request for the
+    whole answer: the site uses /asks instead, which also works behind a proxy that cuts requests at 60 seconds."""
+    from .ask import ask
+    path, q = _question(arxiv, body)
+    result = ask(path, _lock(path), q)
+    _remember(arxiv, q, result)
     return result
+
+
+ASKS: dict[str, dict] = {}
+
+
+@app.post("/api/papers/{arxiv}/asks")
+def start_ask(arxiv: str, body: Question):
+    """Start an answer in the background; follow it with GET /api/asks/{id}?since=&wait=."""
+    from .ask import ask
+    path, q = _question(arxiv, body)
+    job = {"id": uuid.uuid4().hex[:12], "arxiv": arxiv, "question": q, "status": "running", "started": time.time(), "v": 0}
+    ASKS[job["id"]] = job
+
+    def work():
+        try:
+            result = ask(path, _lock(path), q)
+            _remember(arxiv, q, result)
+            job["result"], job["status"] = result, "done"
+        except Exception as e:  # shown on the page
+            job["status"], job["error"] = "failed", f"{type(e).__name__}: {e}"
+        finally:
+            _touch(job)
+
+    threading.Thread(target=work, daemon=True).start()
+    return job
+
+
+@app.get("/api/asks/{ask_id}")
+def ask_job(ask_id: str, since: int = -1, wait: float = 0):
+    if ask_id not in ASKS:
+        raise HTTPException(404, "No such answer")
+    return _wait(ASKS[ask_id], since, wait)
 
 
 # ------------------------------------------------------------------ jobs
@@ -620,6 +662,28 @@ class AddPaper(BaseModel):
 
 
 JOBS: dict[str, dict] = {}
+_moved = threading.Condition()
+
+
+def _touch(job: dict) -> None:
+    """A job moved on: count it, and wake the requests waiting for it."""
+    with _moved:
+        job["v"] = job.get("v", 0) + 1
+        _moved.notify_all()
+
+
+def _wait(job: dict, since: int, seconds: float) -> dict:
+    """Hold the request until the job moves past `since`, or ends, or `seconds` pass (at most 25). The pages follow a
+    job with these long polls: on Cloud Run the CPU is on only while a request is open, so an open poll is what keeps
+    the work in the background running, and 25 seconds stays inside Firebase Hosting's 60-second limit."""
+    deadline = time.time() + max(0.0, min(float(seconds), 25.0))
+    with _moved:
+        while job.get("v", 0) <= since and job["status"] == "running":
+            left = deadline - time.time()
+            if left <= 0:
+                break
+            _moved.wait(left)
+    return job
 
 
 @app.post("/api/papers")
@@ -631,7 +695,7 @@ def add_paper(body: AddPaper):
     for j in JOBS.values():
         if j["arxiv"] == arxiv and j["status"] == "running":
             return j
-    job = {"id": uuid.uuid4().hex[:12], "arxiv": arxiv, "status": "running", "started": time.time(),
+    job = {"id": uuid.uuid4().hex[:12], "arxiv": arxiv, "status": "running", "started": time.time(), "v": 0,
            "stages": [{"key": k, "label": label, "status": "waiting", "detail": ""} for k, label in STAGES]}
     JOBS[job["id"]] = job
     if (STORE / f"{arxiv}.rl").exists() and not body.force:
@@ -644,6 +708,7 @@ def add_paper(body: AddPaper):
         for st in job["stages"]:
             if st["key"] == stage:
                 st["status"], st["detail"] = status, detail
+        _touch(job)
 
     def work():
         try:
@@ -655,16 +720,18 @@ def add_paper(body: AddPaper):
             for st in job["stages"]:
                 if st["status"] == "running":
                     st["status"] = "failed"
+        finally:
+            _touch(job)
 
     threading.Thread(target=work, daemon=True).start()
     return job
 
 
 @app.get("/api/jobs/{job_id}")
-def job(job_id: str):
+def job(job_id: str, since: int = -1, wait: float = 0):
     if job_id not in JOBS:
         raise HTTPException(404, "No such job")
-    return JOBS[job_id]
+    return _wait(JOBS[job_id], since, wait)
 
 
 # ------------------------------------------------------------------ the site

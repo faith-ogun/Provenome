@@ -145,3 +145,26 @@ def test_hosted_copy(client: TestClient, monkeypatch):
     assert client.get("/api/papers").headers["x-robots-tag"] == "noindex, nofollow"
     r = client.post("/api/papers/0000.00001/ask", json={"question": "Which value changed?"})
     assert r.status_code == 429 and "a day" in r.json()["detail"]
+    r = client.post("/api/papers/0000.00001/asks", json={"question": "Which value changed?"})
+    assert r.status_code == 429
+
+
+def test_ask_job_is_followed_in_steps(client: TestClient, monkeypatch):
+    """The site's Ask starts a job and follows it with long polls, so no request lasts more than 25 seconds."""
+    import threading
+    from provenome import api, ask as ask_module
+    gate = threading.Event()
+
+    def fake_ask(path, lock, question):
+        gate.wait(5)
+        return {"answer": "", "queries": ["MATCH (n:Number) RETURN count(n)"], "model": "test"}
+
+    monkeypatch.setattr(ask_module, "ask", fake_ask)
+    job = client.post("/api/papers/0000.00001/asks", json={"question": "How many numbers?"}).json()
+    assert job["status"] == "running"
+    waiting = client.get(f"/api/asks/{job['id']}?since={job['v']}&wait=0.3").json()
+    assert waiting["status"] == "running"  # nothing moved: the poll came back after its wait
+    gate.set()
+    done = client.get(f"/api/asks/{job['id']}?since={job['v']}&wait=10").json()
+    assert done["status"] == "done" and done["result"]["model"] == "test" and done["v"] > job["v"]
+    assert client.get("/api/asks/nope").status_code == 404
