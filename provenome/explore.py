@@ -137,11 +137,9 @@ def _questions() -> list[dict]:
 
 
 def examples(arxiv: str) -> list[dict]:
-    if arxiv == "library":
-        return [dict(e, source="example") for e in LIBRARY_EXAMPLES]
-    out = [dict(e, source="example") for e in EXAMPLES]
+    out = [dict(e, source="example") for e in (LIBRARY_EXAMPLES if arxiv == "library" else EXAMPLES)]
     for q in _questions():
-        if q.get("paper") == arxiv:
+        if q.get("store", q.get("paper")) == arxiv:
             out.append({"title": q["question"], "kind": "eval", "source": "evaluation",
                         "answer": q["answer"], "cypher": inline(q["cypher"], q.get("params"))})
     return out

@@ -146,6 +146,65 @@ def build() -> list[dict]:
                     f"“{r['row']}” ({r['col']}) after the last epoch, as a mean over seeds?", r["final"], "number", q)
         finally:
             conn.close()
+    return out + _cross()
+
+
+def _cross() -> list[dict]:
+    """Questions only the library store answers: the same result reported by two papers. The answers come from a
+    library built over the committed stores alone, so anyone who clones the repository gets the same ones."""
+    import tempfile
+
+    from .library import build as build_library, paper_stores
+    committed = [p for p in paper_stores(STORE) if not _local_only(p)]
+    out: list[dict] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = Path(tmp) / "library.rl"
+        build_library(stores=committed, out=lib)
+        conn = relate.connect(str(lib), read_only=True)
+        try:
+            def add(kind: str, paper: str, question: str, answer, atype: str, cypher: str, **params):
+                out.append({"id": f"library:{kind}", "paper": paper, "store": "library", "kind": kind, "question": question,
+                            "answer": answer, "type": atype, "cypher": " ".join(cypher.split()), "params": params})
+
+            edges = _rows(conn, """
+                MATCH (o:Report)-[s:SAME_RESULT]->(h:Report)-[:IN]->(home:Paper), (o)-[:IN]->(p:Paper)
+                RETURN p.arxiv AS other, p.title AS other_title, p.method AS other_method, o.table AS table, o.row AS orow,
+                       o.slug AS slug, o.last AS value, o.scaled AS oscaled, home.arxiv AS home, home.title AS home_title,
+                       home.method AS home_method, h.row AS row, h.scaled AS hscaled
+                ORDER BY o.table, h.row""")
+            if not edges:
+                return out
+            by_table: dict[str, dict] = {}
+            for e in edges:
+                by_table.setdefault(e["table"], e)
+            q = """MATCH (o:Report {paper: $other, slug: $slug}) RETURN o.last AS value"""
+            for i, e in enumerate(list(by_table.values())[:2], 1):
+                other = f"{_short(e['other_title'], e['other_method'])} (arXiv {e['other']})"
+                add(f"cross-value-{i}", e["home"],
+                    f"In the Provenome library, {other} reports its own value for {e['home_method']} on “{e['row']}” in its "
+                    f"Table {e['table']}. What value does it print there, exactly as printed?", e["value"], "number", q,
+                    other=e["other"], slug=e["slug"])
+            e = edges[0]
+            a, b = e["home"], e["other"]
+            pair = (f"{_short(e['home_title'], e['home_method'])} (arXiv {a}) and "
+                    f"{_short(e['other_title'], e['other_method'])} (arXiv {b})")
+            q = """MATCH (:Paper {arxiv: $a})<-[:IN]-(:Report)-[:OF]->(x:Result)<-[:OF]-(:Report)-[:IN]->(:Paper {arxiv: $b})
+                   RETURN count(DISTINCT x) AS n"""
+            add("cross-pair-count", a, f"According to the Provenome library, how many results (the same dataset and the same "
+                f"method) do {pair} both report?", _rows(conn, q, a=a, b=b)[0]["n"], "number", q, a=a, b=b)
+            q = """MATCH (o:Report)-[:SAME_RESULT]->(:Report {paper: $a}) RETURN count(o) AS n"""
+            add("cross-reported", a, f"In the Provenome library, how many values do other papers report for results of "
+                f"{e['home_method']}, the method {_short(e['home_title'], e['home_method'])} (arXiv {a}) introduced?",
+                _rows(conn, q, a=a)[0]["n"], "number", q, a=a)
+            gap = next((x for x in edges if "regulatory" in x["row"].lower()), edges[0])
+            q = """MATCH (o:Report {paper: $other, slug: $slug})-[:SAME_RESULT]->(h:Report)
+                   RETURN round(abs(h.scaled[size(h.scaled) - 1] - o.scaled[size(o.scaled) - 1]) * 10) / 10 AS gap"""
+            add("cross-gap", gap["home"], f"By how many percentage points does the value {gap['other_method']} (arXiv "
+                f"{gap['other']}) reports for {gap['home_method']} on “{gap['row']}” differ from {gap['home_method']}'s own "
+                f"value in its latest version, according to the Provenome library?",
+                round(abs(gap["hscaled"][-1] - gap["oscaled"][-1]), 1), "number", q, other=gap["other"], slug=gap["slug"])
+        finally:
+            conn.close()
     return out
 
 

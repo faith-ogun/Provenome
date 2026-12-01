@@ -33,3 +33,22 @@ def test_grades_dates_and_hashes():
 def test_unknown_is_wrong():
     assert not grade({"type": "number", "answer": 0}, "FINAL: unknown")
     assert not grade({"type": "number", "answer": 0}, "I am not sure.")
+
+
+def test_library_questions_answer_from_the_library_store(tmp_path):
+    """The questions about other papers: each Cypher, run on a library built from the committed stores, gives its answer."""
+    import subprocess
+    import relate
+    from provenome.library import build, paper_stores
+    from provenome.pipeline import STORE
+    qs = [q for q in json.loads((EVALS / "questions.json").read_text())["questions"] if q.get("store") == "library"]
+    assert len(qs) >= 4
+    tracked = set(subprocess.run(["git", "ls-files", "store/*.rl"], cwd=STORE.parent, capture_output=True, text=True).stdout.split())
+    build(stores=[p for p in paper_stores(STORE) if f"store/{p.name}" in tracked], out=tmp_path / "library.rl")
+    conn = relate.connect(str(tmp_path / "library.rl"), read_only=True)
+    try:
+        for q in qs:
+            got = list(dict(next(iter(conn.execute(q["cypher"], q["params"])))).values())[0]
+            assert abs(float(got) - float(q["answer"])) < 0.051, (q["id"], got, q["answer"])
+    finally:
+        conn.close()

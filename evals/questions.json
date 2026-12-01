@@ -69,6 +69,31 @@
       }
     },
     {
+      "id": "2303.11366:commits-between",
+      "paper": "2303.11366",
+      "kind": "commits-between",
+      "question": "How many commits were made to the code repository of Reflexion (arXiv 2303.11366) (https://github.com/noahshinn/reflexion) between the posting of arXiv v1 and v4?",
+      "answer": 172,
+      "type": "number",
+      "cypher": "MATCH (a:Version {name: $a}), (b:Version {name: $b}), (c:Commit) WHERE a.date < c.date < b.date RETURN count(c) AS n",
+      "params": {
+        "a": "v1",
+        "b": "v4"
+      }
+    },
+    {
+      "id": "2303.11366:first-commit-after",
+      "paper": "2303.11366",
+      "kind": "first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/noahshinn/reflexion after arXiv v1 of Reflexion (arXiv 2303.11366) was posted?",
+      "answer": "a864881",
+      "type": "hash",
+      "cypher": "MATCH (a:Version {name: $a}), (c:Commit) WHERE c.date > a.date RETURN c.short AS sha ORDER BY c.date LIMIT 1",
+      "params": {
+        "a": "v1"
+      }
+    },
+    {
       "id": "2306.15794:changed-count",
       "paper": "2306.15794",
       "kind": "changed-count",
@@ -365,6 +390,75 @@
       "type": "date",
       "cypher": "MATCH (k:Checkpoint {kind: 'model'}) RETURN k.id AS id, k.created AS created ORDER BY k.created",
       "params": {}
+    },
+    {
+      "id": "library:cross-value-1",
+      "paper": "2306.15794",
+      "store": "library",
+      "kind": "cross-value-1",
+      "question": "In the Provenome library, Caduceus (arXiv 2403.03234) reports its own value for HyenaDNA on \u201cCoding vs Intergenomic\u201d in its Table 1. What value does it print there, exactly as printed?",
+      "answer": 0.904,
+      "type": "number",
+      "cypher": "MATCH (o:Report {paper: $other, slug: $slug}) RETURN o.last AS value",
+      "params": {
+        "other": "2403.03234",
+        "slug": "786d95b4eb"
+      }
+    },
+    {
+      "id": "library:cross-value-2",
+      "paper": "2306.15794",
+      "store": "library",
+      "kind": "cross-value-2",
+      "question": "In the Provenome library, Caduceus (arXiv 2403.03234) reports its own value for HyenaDNA on \u201cEnhancer\u201d in its Table 2. What value does it print there, exactly as printed?",
+      "answer": 0.517,
+      "type": "number",
+      "cypher": "MATCH (o:Report {paper: $other, slug: $slug}) RETURN o.last AS value",
+      "params": {
+        "other": "2403.03234",
+        "slug": "3d0ebb6c76"
+      }
+    },
+    {
+      "id": "library:cross-pair-count",
+      "paper": "2306.15794",
+      "store": "library",
+      "kind": "cross-pair-count",
+      "question": "According to the Provenome library, how many results (the same dataset and the same method) do HyenaDNA (arXiv 2306.15794) and Caduceus (arXiv 2403.03234) both report?",
+      "answer": 25,
+      "type": "number",
+      "cypher": "MATCH (:Paper {arxiv: $a})<-[:IN]-(:Report)-[:OF]->(x:Result)<-[:OF]-(:Report)-[:IN]->(:Paper {arxiv: $b}) RETURN count(DISTINCT x) AS n",
+      "params": {
+        "a": "2306.15794",
+        "b": "2403.03234"
+      }
+    },
+    {
+      "id": "library:cross-reported",
+      "paper": "2306.15794",
+      "store": "library",
+      "kind": "cross-reported",
+      "question": "In the Provenome library, how many values do other papers report for results of HyenaDNA, the method HyenaDNA (arXiv 2306.15794) introduced?",
+      "answer": 18,
+      "type": "number",
+      "cypher": "MATCH (o:Report)-[:SAME_RESULT]->(:Report {paper: $a}) RETURN count(o) AS n",
+      "params": {
+        "a": "2306.15794"
+      }
+    },
+    {
+      "id": "library:cross-gap",
+      "paper": "2306.15794",
+      "store": "library",
+      "kind": "cross-gap",
+      "question": "By how many percentage points does the value Caduceus (arXiv 2403.03234) reports for HyenaDNA on \u201cHuman Regulatory\u201d differ from HyenaDNA's own value in its latest version, according to the Provenome library?",
+      "answer": 6.9,
+      "type": "number",
+      "cypher": "MATCH (o:Report {paper: $other, slug: $slug})-[:SAME_RESULT]->(h:Report) RETURN round(abs(h.scaled[size(h.scaled) - 1] - o.scaled[size(o.scaled) - 1]) * 10) / 10 AS gap",
+      "params": {
+        "other": "2403.03234",
+        "slug": "3376dc568d"
+      }
     }
   ]
 }
