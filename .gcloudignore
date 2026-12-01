@@ -38,3 +38,4 @@ demo-data
 hyena-rebuild
 mockups
 store/answers/*.local.json
+.firebase/

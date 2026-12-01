@@ -53,3 +53,6 @@ census/store/
 
 # Answers Ask gave on this machine (the committed ones are store/answers/<id>.json).
 store/answers/*.local.json
+
+# Firebase deploy cache
+.firebase/
