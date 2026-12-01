@@ -233,7 +233,14 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
                 s.queries.clear()  # a retried attempt starts its record of queries afresh
             if search is not None:
                 search.queries.clear()
-            r = c.chats.create(model=model, config=cfg).send_message(question)
+            chat = c.chats.create(model=model, config=cfg)
+            r = chat.send_message(question)
+            if (s is not None or search is not None) and not (r.text or "").strip():
+                # It used every tool call without writing an answer: one last turn, tools off, from what it found.
+                last = cfg.model_copy(update={"tool_config": types.ToolConfig(
+                    function_calling_config=types.FunctionCallingConfig(mode="NONE"))})
+                r = chat.send_message("You have used all your queries. Answer now from what they returned; if they do "
+                                      "not settle the question, say what they show.", config=last)
             break
         except (errors.APIError, httpx.TransportError) as e:
             # Busy, briefly unavailable or not answering: wait and try again (5, 15, 45, 90 seconds), then give up plainly.

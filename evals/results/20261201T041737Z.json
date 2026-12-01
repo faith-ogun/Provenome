@@ -1,0 +1,924 @@
+{
+  "when": "2026-12-01T04:17:37Z",
+  "route": "gemini-4-neon on Google Cloud",
+  "n": 36,
+  "score": {
+    "alone": 0,
+    "with_store": 33
+  },
+  "errors": 0,
+  "results": [
+    {
+      "id": "2210.05958:changed-count",
+      "question": "In DHVT (arXiv 2210.05958), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "expected": 33,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 20.7,
+        "usage": {
+          "input": 198,
+          "output": 63
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "33",
+        "queries": 6,
+        "seconds": 34.1,
+        "usage": {
+          "input": 6882,
+          "output": 160
+        }
+      }
+    },
+    {
+      "id": "2210.05958:changed-cell",
+      "question": "In DHVT (arXiv 2210.05958), what value did Table 2 report for the row \u201cCNN / DenseNet-BC (k = 40) / 1\u201d, column \u201cGFLOPs\u201d, in v1, and what value in v2?",
+      "expected": [
+        0.6,
+        9.3
+      ],
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 10.3,
+        "usage": {
+          "input": 222,
+          "output": 67
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "0.6, 9.3",
+        "queries": 3,
+        "seconds": 13.5,
+        "usage": {
+          "input": 2922,
+          "output": 84
+        }
+      }
+    },
+    {
+      "id": "2210.05958:commits-between",
+      "question": "How many commits were made to the code repository of DHVT (arXiv 2210.05958) (https://github.com/ArieSeirack/DHVT) between the posting of arXiv v1 and v2?",
+      "expected": 11,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.8,
+        "usage": {
+          "input": 213,
+          "output": 52
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "11",
+        "queries": 6,
+        "seconds": 22.6,
+        "usage": {
+          "input": 5328,
+          "output": 446
+        }
+      }
+    },
+    {
+      "id": "2210.05958:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/ArieSeirack/DHVT after arXiv v1 of DHVT (arXiv 2210.05958) was posted?",
+      "expected": "fcf231c",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 6.2,
+        "usage": {
+          "input": 208,
+          "output": 47
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "fcf231c",
+        "queries": 3,
+        "seconds": 12.1,
+        "usage": {
+          "input": 3896,
+          "output": 149
+        }
+      }
+    },
+    {
+      "id": "2303.11366:changed-count",
+      "question": "In Reflexion (arXiv 2303.11366), how many numbers printed in the paper's tables have a different value in v4 than in v2?",
+      "expected": 0,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 10.4,
+        "usage": {
+          "input": 198,
+          "output": 63
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "0",
+        "queries": 12,
+        "seconds": 93.1,
+        "usage": {
+          "input": 18892,
+          "output": 118
+        }
+      }
+    },
+    {
+      "id": "2303.11366:commits-between",
+      "question": "How many commits were made to the code repository of Reflexion (arXiv 2303.11366) (https://github.com/noahshinn/reflexion) between the posting of arXiv v1 and v4?",
+      "expected": 172,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 4.1,
+        "usage": {
+          "input": 212,
+          "output": 48
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "172",
+        "queries": 9,
+        "seconds": 22.0,
+        "usage": {
+          "input": 3623,
+          "output": 236
+        }
+      }
+    },
+    {
+      "id": "2303.11366:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/noahshinn/reflexion after arXiv v1 of Reflexion (arXiv 2303.11366) was posted?",
+      "expected": "a864881",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 12.0,
+        "usage": {
+          "input": 207,
+          "output": 48
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "a864881",
+        "queries": 4,
+        "seconds": 18.0,
+        "usage": {
+          "input": 3910,
+          "output": 118
+        }
+      }
+    },
+    {
+      "id": "2306.15794:changed-count",
+      "question": "In HyenaDNA (arXiv 2306.15794), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "expected": 70,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.2,
+        "usage": {
+          "input": 199,
+          "output": 69
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "70",
+        "queries": 9,
+        "seconds": 33.3,
+        "usage": {
+          "input": 6291,
+          "output": 179
+        }
+      }
+    },
+    {
+      "id": "2306.15794:changed-cell",
+      "question": "In HyenaDNA (arXiv 2306.15794), what value did Table 4.1 report for the row \u201cCoding vs Intergenomic\u201d, column \u201cHyenaDNA\u201d, in v1, and what value in v2?",
+      "expected": [
+        87.6,
+        91.3
+      ],
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 10.1,
+        "usage": {
+          "input": 213,
+          "output": 63
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "87.6, 91.3",
+        "queries": 2,
+        "seconds": 15.8,
+        "usage": {
+          "input": 5608,
+          "output": 102
+        }
+      }
+    },
+    {
+      "id": "2306.15794:hidden-draft",
+      "question": "The v2 LaTeX source of HyenaDNA (arXiv 2306.15794) keeps a commented-out copy of Table 4.1. What value does that hidden draft give for the row \u201cCoding vs Intergenomic\u201d, column \u201cHyenaDNA\u201d, where the printed table says 91.3?",
+      "expected": 91.1,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 17.1,
+        "usage": {
+          "input": 932,
+          "output": 51
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "91.1",
+        "queries": 2,
+        "seconds": 13.4,
+        "usage": {
+          "input": 2955,
+          "output": 115
+        }
+      }
+    },
+    {
+      "id": "2306.15794:commits-between",
+      "question": "How many commits were made to the code repository of HyenaDNA (arXiv 2306.15794) (https://github.com/HazyResearch/hyena-dna) between the posting of arXiv v1 and v2?",
+      "expected": 38,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 4.3,
+        "usage": {
+          "input": 214,
+          "output": 66
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "38",
+        "queries": 8,
+        "seconds": 17.8,
+        "usage": {
+          "input": 5910,
+          "output": 158
+        }
+      }
+    },
+    {
+      "id": "2306.15794:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/HazyResearch/hyena-dna after arXiv v1 of HyenaDNA (arXiv 2306.15794) was posted?",
+      "expected": "80b682a",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 3.9,
+        "usage": {
+          "input": 209,
+          "output": 50
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "80b682a",
+        "queries": 4,
+        "seconds": 15.9,
+        "usage": {
+          "input": 5651,
+          "output": 121
+        }
+      }
+    },
+    {
+      "id": "2306.15794:checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint LongSafari/hyenadna-tiny-1k-seqlen, linked from the code of HyenaDNA (arXiv 2306.15794), first published?",
+      "expected": "2023-06-22",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.5,
+        "usage": {
+          "input": 208,
+          "output": 39
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "2023-06-22",
+        "queries": 2,
+        "seconds": 9.8,
+        "usage": {
+          "input": 3896,
+          "output": 136
+        }
+      }
+    },
+    {
+      "id": "2306.15794:claim-check",
+      "question": "The v1 abstract of HyenaDNA (arXiv 2306.15794) claims \u201call 8 datasets\u201d. In that version's Table 4.1, on how many rows is the paper's own method actually the best?",
+      "expected": 7,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 33.6,
+        "usage": {
+          "input": 214,
+          "output": 77
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "7",
+        "queries": 4,
+        "seconds": 21.0,
+        "usage": {
+          "input": 4041,
+          "output": 215
+        }
+      }
+    },
+    {
+      "id": "2306.15794:rebuild",
+      "question": "HyenaDNA (arXiv 2306.15794) was rebuilt on a laptop from public parts. What test accuracy did the rebuild reach for \u201cCoding vs Intergenomic\u201d (HyenaDNA) after the last epoch, as a mean over seeds?",
+      "expected": 90.46,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 8.8,
+        "usage": {
+          "input": 216,
+          "output": 32
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "90.46",
+        "queries": 2,
+        "seconds": 17.4,
+        "usage": {
+          "input": 3057,
+          "output": 159
+        }
+      }
+    },
+    {
+      "id": "2310.06770:changed-count",
+      "question": "In SWE-bench (arXiv 2310.06770), how many numbers printed in the paper's tables have a different value in v3 than in v1?",
+      "expected": 56,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 18.9,
+        "usage": {
+          "input": 199,
+          "output": 59
+        }
+      },
+      "with_store": {
+        "correct": false,
+        "final": "",
+        "queries": 13,
+        "seconds": 52.9,
+        "usage": {
+          "input": 30587,
+          "output": 46
+        }
+      }
+    },
+    {
+      "id": "2310.06770:changed-cell",
+      "question": "In SWE-bench (arXiv 2310.06770), what value did Table 14 report for the row \u201cChatGPT-3.5 / \"Oracle\"-collapsed\u201d, column \u201cGenerations\u201d, in v1, and what value in v3?",
+      "expected": [
+        2286.0,
+        1811.0
+      ],
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 8.0,
+        "usage": {
+          "input": 217,
+          "output": 68
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "2286, 1811",
+        "queries": 2,
+        "seconds": 12.4,
+        "usage": {
+          "input": 5493,
+          "output": 112
+        }
+      }
+    },
+    {
+      "id": "2311.12570:changed-count",
+      "question": "In BEND (arXiv 2311.12570), how many numbers printed in the paper's tables have a different value in v4 than in v1?",
+      "expected": 140,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 6.6,
+        "usage": {
+          "input": 198,
+          "output": 60
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "140",
+        "queries": 14,
+        "seconds": 56.7,
+        "usage": {
+          "input": 14945,
+          "output": 420
+        }
+      }
+    },
+    {
+      "id": "2311.12570:changed-cell",
+      "question": "In BEND (arXiv 2311.12570), what value did Table 1 report for the row \u201cNoncoding variant effects (expression) / Sequence-wise Binary\u201d, column \u201c# Samples\u201d, in v1, and what value in v4?",
+      "expected": [
+        106221.0,
+        105263.0
+      ],
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 11.7,
+        "usage": {
+          "input": 216,
+          "output": 64
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "106221, 105263",
+        "queries": 3,
+        "seconds": 20.4,
+        "usage": {
+          "input": 3518,
+          "output": 118
+        }
+      }
+    },
+    {
+      "id": "2311.12570:commits-between",
+      "question": "How many commits were made to the code repository of BEND (arXiv 2311.12570) (https://github.com/frederikkemarin/BEND) between the posting of arXiv v1 and v4?",
+      "expected": 19,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.5,
+        "usage": {
+          "input": 213,
+          "output": 63
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "19",
+        "queries": 7,
+        "seconds": 20.7,
+        "usage": {
+          "input": 3955,
+          "output": 120
+        }
+      }
+    },
+    {
+      "id": "2311.12570:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/frederikkemarin/BEND after arXiv v1 of BEND (arXiv 2311.12570) was posted?",
+      "expected": "c3a8ba7",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 2.9,
+        "usage": {
+          "input": 208,
+          "output": 39
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "c3a8ba7",
+        "queries": 5,
+        "seconds": 16.8,
+        "usage": {
+          "input": 5827,
+          "output": 167
+        }
+      }
+    },
+    {
+      "id": "2312.00752:commits-between",
+      "question": "How many commits were made to the code repository of Mamba (arXiv 2312.00752) (https://github.com/state-spaces/mamba) between the posting of arXiv v1 and v2?",
+      "expected": 64,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 4.8,
+        "usage": {
+          "input": 211,
+          "output": 48
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "64",
+        "queries": 10,
+        "seconds": 136.3,
+        "usage": {
+          "input": 3832,
+          "output": 114
+        }
+      }
+    },
+    {
+      "id": "2312.00752:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/state-spaces/mamba after arXiv v1 of Mamba (arXiv 2312.00752) was posted?",
+      "expected": "90bbb62",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 4.9,
+        "usage": {
+          "input": 206,
+          "output": 65
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "90bbb62",
+        "queries": 4,
+        "seconds": 15.2,
+        "usage": {
+          "input": 3102,
+          "output": 137
+        }
+      }
+    },
+    {
+      "id": "2403.03234:changed-count",
+      "question": "In Caduceus (arXiv 2403.03234), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "expected": 0,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 14.9,
+        "usage": {
+          "input": 199,
+          "output": 64
+        }
+      },
+      "with_store": {
+        "correct": false,
+        "final": "",
+        "queries": 13,
+        "seconds": 116.9,
+        "usage": {
+          "input": 16635,
+          "output": 191
+        }
+      }
+    },
+    {
+      "id": "2403.03234:commits-between",
+      "question": "How many commits were made to the code repository of Caduceus (arXiv 2403.03234) (https://github.com/kuleshov-group/caduceus) between the posting of arXiv v1 and v2?",
+      "expected": 12,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 6.5,
+        "usage": {
+          "input": 215,
+          "output": 78
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "12",
+        "queries": 6,
+        "seconds": 25.7,
+        "usage": {
+          "input": 4433,
+          "output": 183
+        }
+      }
+    },
+    {
+      "id": "2403.03234:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/kuleshov-group/caduceus after arXiv v1 of Caduceus (arXiv 2403.03234) was posted?",
+      "expected": "e1569bb",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 7.8,
+        "usage": {
+          "input": 210,
+          "output": 35
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "e1569bb",
+        "queries": 4,
+        "seconds": 20.7,
+        "usage": {
+          "input": 3836,
+          "output": 126
+        }
+      }
+    },
+    {
+      "id": "2403.03234:checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16, linked from the code of Caduceus (arXiv 2403.03234), first published?",
+      "expected": "2024-02-26",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 6.1,
+        "usage": {
+          "input": 227,
+          "output": 58
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "2024-02-26",
+        "queries": 2,
+        "seconds": 77.1,
+        "usage": {
+          "input": 15062,
+          "output": 138
+        }
+      }
+    },
+    {
+      "id": "2505.18495:changed-count",
+      "question": "In Beyond Masked and Unmasked (arXiv 2505.18495), how many numbers printed in the paper's tables have a different value in v2 than in v1?",
+      "expected": 0,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.2,
+        "usage": {
+          "input": 201,
+          "output": 65
+        }
+      },
+      "with_store": {
+        "correct": false,
+        "final": "",
+        "queries": 13,
+        "seconds": 131.3,
+        "usage": {
+          "input": 14364,
+          "output": 77
+        }
+      }
+    },
+    {
+      "id": "2505.18495:commits-between",
+      "question": "How many commits were made to the code repository of Beyond Masked and Unmasked (arXiv 2505.18495) (https://github.com/chen-hao-chao/mdm-prime) between the posting of arXiv v1 and v2?",
+      "expected": 8,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.1,
+        "usage": {
+          "input": 219,
+          "output": 85
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "8",
+        "queries": 5,
+        "seconds": 20.7,
+        "usage": {
+          "input": 3551,
+          "output": 351
+        }
+      }
+    },
+    {
+      "id": "2505.18495:first-commit-after",
+      "question": "What is the short hash of the first commit to https://github.com/chen-hao-chao/mdm-prime after arXiv v1 of Beyond Masked and Unmasked (arXiv 2505.18495) was posted?",
+      "expected": "af430d3",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.6,
+        "usage": {
+          "input": 214,
+          "output": 33
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "af430d3",
+        "queries": 5,
+        "seconds": 28.3,
+        "usage": {
+          "input": 4278,
+          "output": 158
+        }
+      }
+    },
+    {
+      "id": "2505.18495:checkpoint-date",
+      "question": "On what date was the Hugging Face checkpoint chen-hao-chao/mdm-prime, linked from the code of Beyond Masked and Unmasked (arXiv 2505.18495), first published?",
+      "expected": "2025-06-02",
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 5.5,
+        "usage": {
+          "input": 206,
+          "output": 35
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "2025-06-02",
+        "queries": 2,
+        "seconds": 13.1,
+        "usage": {
+          "input": 5788,
+          "output": 142
+        }
+      }
+    },
+    {
+      "id": "library:cross-value-1",
+      "question": "In the Provenome library, Caduceus (arXiv 2403.03234) reports its own value for HyenaDNA on \u201cCoding vs Intergenomic\u201d in its Table 1. What value does it print there, exactly as printed?",
+      "expected": 0.904,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 17.9,
+        "usage": {
+          "input": 215,
+          "output": 48
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "0.904",
+        "queries": 2,
+        "seconds": 16.4,
+        "usage": {
+          "input": 4083,
+          "output": 146
+        }
+      }
+    },
+    {
+      "id": "library:cross-value-2",
+      "question": "In the Provenome library, Caduceus (arXiv 2403.03234) reports its own value for HyenaDNA on \u201cEnhancer\u201d in its Table 2. What value does it print there, exactly as printed?",
+      "expected": 0.517,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 16.8,
+        "usage": {
+          "input": 212,
+          "output": 45
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "0.517",
+        "queries": 2,
+        "seconds": 38.4,
+        "usage": {
+          "input": 4059,
+          "output": 163
+        }
+      }
+    },
+    {
+      "id": "library:cross-pair-count",
+      "question": "According to the Provenome library, how many results (the same dataset and the same method) do HyenaDNA (arXiv 2306.15794) and Caduceus (arXiv 2403.03234) both report?",
+      "expected": 25,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 9.4,
+        "usage": {
+          "input": 218,
+          "output": 61
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "25",
+        "queries": 7,
+        "seconds": 69.1,
+        "usage": {
+          "input": 7148,
+          "output": 257
+        }
+      }
+    },
+    {
+      "id": "library:cross-reported",
+      "question": "In the Provenome library, how many values do other papers report for results of HyenaDNA, the method HyenaDNA (arXiv 2306.15794) introduced?",
+      "expected": 18,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 4.7,
+        "usage": {
+          "input": 200,
+          "output": 26
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "18",
+        "queries": 9,
+        "seconds": 92.6,
+        "usage": {
+          "input": 14537,
+          "output": 196
+        }
+      }
+    },
+    {
+      "id": "library:cross-gap",
+      "question": "By how many percentage points does the value Caduceus (arXiv 2403.03234) reports for HyenaDNA on \u201cHuman Regulatory\u201d differ from HyenaDNA's own value in its latest version, according to the Provenome library?",
+      "expected": 6.9,
+      "alone": {
+        "correct": false,
+        "final": "unknown",
+        "queries": 0,
+        "seconds": 9.4,
+        "usage": {
+          "input": 215,
+          "output": 65
+        }
+      },
+      "with_store": {
+        "correct": true,
+        "final": "6.9",
+        "queries": 3,
+        "seconds": 70.8,
+        "usage": {
+          "input": 6691,
+          "output": 190
+        }
+      }
+    }
+  ]
+}

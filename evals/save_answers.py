@@ -52,6 +52,10 @@ def main() -> int:
     locks: dict[str, threading.Lock] = {}
     cross = "--cross" in sys.argv
     jobs = [(a, CROSS) for a in committed() if shared(a)] if cross else [(a, q) for a in committed() for q in QUESTIONS]
+    if "--all" not in sys.argv:  # resumed: ask only what has no saved answer yet
+        have = {(a, r["question"]) for a in committed() if (out_dir / f"{a}.json").exists()
+                for r in json.loads((out_dir / f"{a}.json").read_text())}
+        jobs = [j for j in jobs if j not in have]
     results: dict[str, list] = {a: [] for a in committed()}
 
     def one(job):
