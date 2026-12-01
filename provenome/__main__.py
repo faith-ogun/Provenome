@@ -4,6 +4,8 @@
   python -m provenome serve                 the site and API on http://localhost:8000
   python -m provenome link                  rebuild store/library.rl, which links the same result across papers
   python -m provenome mcp                   the library as an MCP server (stdio) for Claude, Gemini CLI or Cursor
+  python -m provenome check paper/ --against 2306.15794
+                                            before posting a new version: what changed since arXiv, and the checks
 """
 
 from __future__ import annotations
@@ -20,6 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     lnk = sub.add_parser("link", help="rebuild store/library.rl from every paper's store")
     lnk.add_argument("--store", help="the folder of paper stores (default: store/)")
     sub.add_parser("mcp", help="serve the library to AI agents over MCP (stdio)")
+    chk = sub.add_parser("check", help="check a LaTeX draft before posting it to arXiv")
+    chk.add_argument("folder", help="the folder with the paper's LaTeX source")
+    chk.add_argument("--against", help="the paper's arXiv id, to list what changed since its last version")
     srv = sub.add_parser("serve", help="serve the site and API")
     srv.add_argument("--port", type=int, default=8000)
     srv.add_argument("--host", default="127.0.0.1")
@@ -41,6 +46,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{lib['store']}: {lib['papers']} papers, {lib['results']} results shared by two or more, "
               f"{lib['links']} compared with the method's own paper {lib['verdicts']}")
         return 0
+    if a.cmd == "check":
+        from pathlib import Path
+        from .check import check, report
+        r = check(Path(a.folder), a.against)
+        print(report(r))
+        return 1 if r["fails"] else 0
     if a.cmd == "mcp":
         from .library import build, current
         if not current():

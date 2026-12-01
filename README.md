@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.3.0-one_file_per_paper-018BFF" alt="Relate 1.3.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-45_passing-2ea043" alt="45 tests passing">
+  <img src="https://img.shields.io/badge/tests-49_passing-2ea043" alt="49 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
@@ -104,6 +104,9 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 # query a store yourself
 .venv/bin/python -c "import relate; c = relate.connect('store/2306.15794.rl', read_only=True); print([dict(r) for r in c.execute('MATCH (n:Number) WHERE n.changed RETURN count(n) AS changed')])"
 
+# for a paper's authors, before posting a new version: what changed since arXiv, and the checks (exit 1 if one fails)
+.venv/bin/python -m provenome check path/to/latex --against 2306.15794
+
 # give an AI agent read-only access to the library over MCP (Claude Code shown; any MCP client works)
 claude mcp add provenome -- "$PWD/mcp.sh"
 
@@ -156,6 +159,7 @@ provenome/          the pipeline, the checks, the Relate writer, the API and the
   align.py          each number matched across versions
   library.py        store/library.rl: the same result across papers, and full-text search
   mcp_server.py     the library for AI agents over MCP (./mcp.sh starts it)
+  check.py          a draft checked before posting: changes since arXiv, and the checks
 web/                the site: React, TypeScript, Vite (web/dist, the built site, is committed)
 store/              one Relate store per paper, committed for judges
   attachments/      rebuilds and hand-checked notes, each with its source
