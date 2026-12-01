@@ -56,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
         from .library import build, current
         if not current():
             build()
+        from .ledger import build as build_ledger, ledger_path
+        if not ledger_path().exists():
+            build_ledger()
         from .mcp_server import main as serve_mcp
         serve_mcp()
         return 0
