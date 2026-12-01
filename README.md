@@ -13,8 +13,8 @@
 
 <p align="center">
   Paste any arXiv paper. Provenome reads <b>every version’s LaTeX source</b>, its code, its issues and its checkpoints,<br>
-  and links <b>each number in its tables</b> to the versions, commits, hidden drafts and checks that explain it.<br>
-  <b>One Relate file per paper.</b> Click a number and its whole history opens.
+  and links <b>each number in its tables</b> to the versions, commits, hidden drafts and checks that explain it,<br>
+  and to <b>the same result in every other paper</b> that reports it. Click a number and its whole history opens.
 </p>
 
 <p align="center">
@@ -133,7 +133,7 @@ The persistent Relate stores are in [`store/`](./store/), committed so you can o
 | Mamba (2312.00752) | 2 | 325 | 0 | 0 |
 | Reflexion (2303.11366) | 4 | 56 | 0 | 0 |
 
-Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licence each paper’s authors chose on arXiv recorded in its store; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 29 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
+Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licence each paper’s authors chose on arXiv recorded in its store; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Any store also opens in Neo4j Browser through Relate's command-line tool, which its documentation installs separately from the Python package: `relate serve --database store/2306.15794.rl --bolt 7687 --read-only`, then connect https://browser.neo4j.io to `neo4j://127.0.0.1:7687` (from Relate's guide; not part of the tests here). Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 29 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
 
 ## The journey
 
