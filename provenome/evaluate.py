@@ -12,6 +12,7 @@ a tolerance, dates, short hashes), never by another model.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import re
 import statistics
@@ -239,19 +240,37 @@ def grade(item: dict, text: str) -> bool:
 
 # ------------------------------------------------------------------ running
 
-def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
-    """Ask every question twice, three at a time. Progress is saved after each question, so a run
-    that stops (a network error, a closed laptop) resumes where it left off."""
+def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: float = 2.0, estimate: int | None = None) -> dict:
+    """Ask every question three ways, three at a time. Progress is saved after each question, so a run
+    that stops (a network error, a closed laptop, the cost cap) resumes where it left off.
+
+    Every model call is counted and priced (spend.py); no new call starts once the run has spent max_eur. With
+    estimate=N it answers only the first N questions (kept for the full run, so nothing is paid twice), prints what
+    they cost, and projects the cost of the whole set."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    from .ask import answer, answer_by_search, route_name
+    from .ask import answer, answer_by_search, load_env, route_name
+    from .spend import Meter, OverBudget, google_meter, month_start
 
     qs = json.loads((EVALS / "questions.json").read_text())["questions"]
     if papers:
         qs = [q for q in qs if q["paper"] in papers]
+    everything = len(qs)
     if limit:
         qs = qs[:limit]
+    if estimate:
+        qs = qs[:estimate]
     route = route_name()
+    meter = Meter(cap=max_eur, label="This evaluation run")
+    load_env()
+    project = os.environ.get("PROVENOME_GCP_PROJECT")
+    if project:
+        try:  # what Google's meter already shows this month, before anything is spent
+            g = google_meter(project, month_start())
+            print(f"Google's meter for {project} this month: up to EUR {g['eur_upper']:.2f} so far.", flush=True)
+        except Exception as e:
+            print(f"Google's meter could not be read ({type(e).__name__}); the run's own meter still applies.", flush=True)
+    print(f"Cost cap for this run: EUR {max_eur:.2f}. Every model call is counted; no new one starts past the cap.", flush=True)
     out = EVALS / "results"
     out.mkdir(parents=True, exist_ok=True)
     partial = out / "partial.json"
@@ -272,13 +291,20 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
         for cond, path in (("alone", None), ("with_store", STORE / f"{q['paper']}.rl"), ("search", None)):
             if cond in row and not row[cond].get("error") and not stale(q):
                 continue  # resumed: this condition was answered already
+            if meter.over:
+                row.pop(cond, None)  # not answered: the next run picks it up
+                continue
             t0 = time.time()
-            if cond == "search":
-                from .flat import Search, documents
-                r = answer_by_search(q["question"] + FINAL, Search(documents(STORE / f"{q['paper']}.rl", STORE / "library.rl")),
-                                     system_extra=FINAL)
-            else:
-                r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL)
+            try:
+                if cond == "search":
+                    from .flat import Search, documents
+                    r = answer_by_search(q["question"] + FINAL, Search(documents(STORE / f"{q['paper']}.rl", STORE / "library.rl")),
+                                         system_extra=FINAL, meter=meter)
+                else:
+                    r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL, meter=meter)
+            except OverBudget:
+                row.pop(cond, None)
+                continue
             if r.get("error"):
                 row[cond] = {"correct": False, "final": "", "error": r["error"], "queries": len(r.get("queries", [])),
                              "seconds": round(time.time() - t0, 1)}
@@ -294,16 +320,28 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
             with save_lock:
                 done[row["id"]] = row
                 partial.write_text(json.dumps({"route": route, "results": list(done.values())}, indent=2))
-            mark = lambda c: "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
+            mark = lambda c: "not run" if c not in row else "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
             print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, plain search {mark('search')}, "
-                  f"with the store {mark('with_store')}", flush=True)
+                  f"with the store {mark('with_store')}; EUR {meter.eur:.2f} spent", flush=True)
+
+    cost = meter.summary()
+    print(f"\nThis run: {cost['calls']} model calls, {cost['input']:,} input tokens ({cost['cached']:,} cached), "
+          f"{cost['output']:,} output tokens, EUR {cost['eur']:.2f}" + (" (stopped at the cap)" if meter.over else ""), flush=True)
+    if cost["unpriced_calls"]:
+        print(f"{cost['unpriced_calls']} calls were to a model with no price in spend.PRICES, so the cap could not apply to them.")
+    if estimate:
+        answered = [done[q["id"]] for q in qs if q["id"] in done]
+        per = cost["eur"] / max(1, len(answered))
+        print(f"Measured: EUR {per:.3f} per question (three answers each). Projected for all {everything} questions: "
+              f"EUR {per * everything:.2f}. Run again with --max-eur above that to finish; these answers are kept.")
+        return {"estimate": True, "cost": cost, "per_question_eur": per, "projected_eur": per * everything}
 
     results = [done[q["id"]] for q in qs if q["id"] in done]
-    errors = sum(1 for r in results for c in ("alone", "with_store", "search") if r.get(c, {}).get("error"))
+    errors = sum(1 for r in results for c in ("alone", "with_store", "search") if r.get(c, {}).get("error") or c not in r)
     score = {c: sum(r.get(c, {}).get("correct", False) for r in results) for c in ("alone", "with_store", "search")}
     public = re.sub(r" \([^)]*\)$", "", route)  # the saved report leaves out the Google Cloud project id
     report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": public, "n": len(results),
-              "score": score, "errors": errors, "results": results}
+              "score": score, "errors": errors, "cost": cost, "results": results}
     stamp = report["when"].replace(":", "").replace("-", "")
     (out / f"{stamp}.json").write_text(json.dumps(report, indent=2))
     (EVALS / "RESULTS.md").write_text(_markdown(report))
@@ -313,8 +351,9 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3) -> dict:
 
 
 def _tokens(a: dict) -> int:
+    """The context when the model answered (runs before 2 Dec 2026 kept only the final call's input and output)."""
     u = a.get("usage") or {}
-    return (u.get("input") or 0) + (u.get("output") or 0)
+    return u["context"] if "context" in u else (u.get("input") or 0) + (u.get("output") or 0)
 
 
 def _effort(res: list[dict]) -> list[str]:
@@ -357,7 +396,9 @@ def _markdown(r: dict) -> str:
 
     lines = [f"# Evaluation results", "",
              f"Run {r['when']} through {r['route']}, {r['n']} questions"
-             + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get('errors') else "") + ".", "",
+             + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get('errors') else "") + "."
+             + (f" Measured cost: EUR {r['cost']['eur']:.2f} over {r['cost']['calls']} model calls, every call counted "
+                f"(`provenome/spend.py`)." if r.get("cost") else ""), "",
              "Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count "
              "between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes "
              "from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. The model "
@@ -366,7 +407,9 @@ def _markdown(r: dict) -> str:
              "reports) behind a keyword search, so it can read everything but follow no relationship; and **with the "
              "Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions "
              "cover only the stores committed to the repository, so anyone can rerun them with "
-             "`python -m provenome.evaluate run`.", ""]
+             "`python -m provenome.evaluate run`. Every model call is counted and priced, and a run stops at a euro cap "
+             "(EUR 2 unless `--max-eur` says otherwise); `--estimate 3` answers three questions and projects the cost of "
+             "all of them first.", ""]
     if ws and not has_search:
         lines += [f"With the store, the median answer took {statistics.median(w['queries'] for w in ws):g} queries and "
                   f"{statistics.median(w['seconds'] for w in ws):.0f} seconds.", ""]
@@ -400,6 +443,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--limit", type=int)
     r.add_argument("--papers", nargs="*")
     r.add_argument("--workers", type=int, default=3)
+    r.add_argument("--max-eur", type=float, default=2.0,
+                   help="stop starting model calls once the run has spent this many euros (default 2; a full run "
+                        "costs more: measure it with --estimate first)")
+    r.add_argument("--estimate", type=int, metavar="N",
+                   help="answer only the first N questions, print what they cost and the projected cost of all")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         qs = build()
@@ -412,7 +460,9 @@ def main(argv: list[str] | None = None) -> int:
             kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
         return 0
-    rep = run(a.limit, a.papers, a.workers)
+    rep = run(a.limit, a.papers, a.workers, a.max_eur, a.estimate)
+    if rep.get("estimate"):
+        return 0
     print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. Plain search: {rep['score'].get('search', 0)} of {rep['n']}. "
           f"With the store: {rep['score']['with_store']} of {rep['n']}.")
     return 0

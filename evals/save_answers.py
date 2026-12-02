@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from provenome.ask import ask  # noqa: E402
+from provenome.spend import Meter, OverBudget  # noqa: E402
 from provenome.ledger import keys, reads  # noqa: E402
 
 QUESTIONS = [
@@ -59,12 +60,19 @@ def main() -> int:
                 for r in json.loads((out_dir / f"{a}.json").read_text())}
         jobs = [j for j in jobs if j not in have]
     results: dict[str, list] = {a: [] for a in committed()}
+    cap = float(sys.argv[sys.argv.index("--max-eur") + 1]) if "--max-eur" in sys.argv else 1.0
+    meter = Meter(cap=cap, label="Saving answers")  # every model call counted; none starts past the cap
+    print(f"{len(jobs)} questions to ask; cost cap EUR {cap:.2f} (--max-eur to change it)", flush=True)
 
     def one(job):
         arxiv, q = job
         lock = locks.setdefault(arxiv, threading.Lock())
         t0 = time.time()
-        r = ask(ROOT / "store" / f"{arxiv}.rl", lock, q)
+        try:
+            r = ask(ROOT / "store" / f"{arxiv}.rl", lock, q, meter=meter)
+        except OverBudget as e:
+            print(f"{arxiv} not asked: {e}", flush=True)
+            return
         print(f"{arxiv} {round(time.time() - t0)}s {'ok' if r.get('answer') else 'FAILED ' + str(r.get('error'))[:120]} | {q[:50]}", flush=True)
         if r.get("answer"):
             with read_lock:  # Relate allows one connection per store per process
@@ -82,7 +90,8 @@ def main() -> int:
         rows = sorted(kept + rows, key=lambda r: order.index(r["question"]) if r["question"] in order else 99)
         if rows:
             f.write_text(json.dumps(rows, indent=1))
-    print(f"saved {sum(len(v) for v in results.values())} of {len(jobs)} answers")
+    print(f"saved {sum(len(v) for v in results.values())} of {len(jobs)} answers; measured cost EUR {meter.eur:.2f} "
+          f"over {meter.calls} model calls")
     return 0
 
 

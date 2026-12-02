@@ -149,13 +149,29 @@ def test_hosted_copy(client: TestClient, monkeypatch):
     assert r.status_code == 429
 
 
+def test_hosted_ask_stops_at_a_measured_euro_figure(client: TestClient, monkeypatch):
+    """Online, Ask also stops once Google's meter shows the day's euros spent, and stays off if the meter cannot be read."""
+    from provenome import api, spend
+    monkeypatch.setattr(api, "HOSTED", True)
+    monkeypatch.setattr(api, "ASK_DAILY", 1000)
+    monkeypatch.setattr(spend, "today_eur", lambda project, max_age=60: api.ASK_DAILY_EUR + 0.01)
+    r = client.post("/api/papers/0000.00001/asks", json={"question": "Which value changed?"})
+    assert r.status_code == 429 and "EUR" in r.json()["detail"]
+
+    def unreadable(project, max_age=60):
+        raise RuntimeError("no permission")
+    monkeypatch.setattr(spend, "today_eur", unreadable)
+    r = client.post("/api/papers/0000.00001/asks", json={"question": "Which value changed?"})
+    assert r.status_code == 503 and "meter" in r.json()["detail"]
+
+
 def test_ask_job_is_followed_in_steps(client: TestClient, monkeypatch):
     """The site's Ask starts a job and follows it with long polls, so no request lasts more than 25 seconds."""
     import threading
     from provenome import api, ask as ask_module
     gate = threading.Event()
 
-    def fake_ask(path, lock, question):
+    def fake_ask(path, lock, question, meter=None):
         gate.wait(5)
         return {"answer": "", "queries": ["MATCH (n:Number) RETURN count(n)"], "model": "test"}
 

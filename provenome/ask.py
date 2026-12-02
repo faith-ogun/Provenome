@@ -27,9 +27,12 @@ from pathlib import Path
 import anthropic
 from anthropic import beta_tool
 
+from .spend import ANSWER_CAP_EUR, Meter, OverBudget, count_gemini
+
 MODEL = "claude-opus-5-5"
 GEMINI_MODEL = "gemini-4-neon"
 GEMINI_TIMEOUT_MS = 120_000  # per request; a tool-using answer makes several
+MAX_MODEL_CALLS = 14  # per answer, before one last call with the tools off
 SCHEMA_QUERY = ("MATCH (n) UNWIND keys(n) AS k RETURN labels(n)[0] AS label, collect(DISTINCT k) AS properties "
                 "UNION ALL MATCH ()-[r]->() UNWIND keys(r) + ['_'] AS k RETURN type(r) AS label, collect(DISTINCT k) AS properties")
 ALONE = "You answer questions about machine-learning papers from what you know. If you do not know, say so. Write plain British English."
@@ -181,8 +184,9 @@ def _explain(e: Exception, route: str) -> str:
     return f"No model is set up. Set PROVENOME_GCP_PROJECT (Gemini on Google Cloud) or ANTHROPIC_API_KEY (Claude). ({type(e).__name__}: {e})"
 
 
-def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None) -> dict:
-    """Gemini on Vertex AI. With a session it may call the two read-only tools; the SDK runs the loop."""
+def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None, meter: Meter | None = None) -> dict:
+    """Gemini on Vertex AI. With a session it may call the read-only tools. The tool loop runs here, so every model call
+    is counted (spend.py) and the answer stops at its own cost cap, or at the run's when a meter is passed in."""
     import httpx
     from google import genai
     from google.genai import errors, types
@@ -192,6 +196,7 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
     route = route_name()
     c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"),
                      http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))  # a hung request fails and is retried
+    tools: dict = {}
     if search is not None:
         def search_text(query: str, limit: int = 10) -> str:
             """Keyword search over the documents; returns the best matches as JSON.
@@ -202,11 +207,9 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
             """
             return search.search(query, limit)
 
-        cfg = types.GenerateContentConfig(
-            system_instruction=SEARCH_SYSTEM + system_extra, tools=[search_text],
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
+        tools, system = {"search_text": search_text}, SEARCH_SYSTEM + system_extra
     elif s is None:
-        cfg = types.GenerateContentConfig(system_instruction=ALONE + system_extra)
+        system = ALONE + system_extra
     else:
         def run_cypher(query: str) -> str:
             """Run one read-only Cypher query on the paper's Relate store and get the rows back as JSON.
@@ -228,9 +231,28 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
             """
             return s.run_library(query)
 
-        cfg = types.GenerateContentConfig(
-            system_instruction=SYSTEM + system_extra, tools=[run_cypher, get_schema, run_library_cypher],
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=14))
+        tools, system = {f.__name__: f for f in (run_cypher, get_schema, run_library_cypher)}, SYSTEM + system_extra
+    cfg = types.GenerateContentConfig(system_instruction=system, tools=list(tools.values()) or None,
+                                      automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
+    spent = Meter(cap=ANSWER_CAP_EUR, label="This answer")  # every attempt counts, retries included
+
+    def send(chat, message, config=None):
+        for m in (meter, spent):
+            if m is not None:
+                m.check()
+        r = chat.send_message(message, config=config) if config is not None else chat.send_message(message)
+        count_gemini([meter, spent], model, r)
+        return r
+
+    def call(fc) -> str:
+        fn = tools.get(fc.name)
+        if fn is None:
+            return f"There is no tool called {fc.name}."
+        try:
+            return fn(**dict(fc.args or {}))
+        except Exception as e:  # a bad argument goes back to the model as text
+            return f"{type(e).__name__}: {e}"
+
     r = None
     for attempt in range(5):
         try:
@@ -240,14 +262,24 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
             if search is not None:
                 search.queries.clear()
             chat = c.chats.create(model=model, config=cfg)
-            r = chat.send_message(question)
-            if (s is not None or search is not None) and not (r.text or "").strip():
-                # It used every tool call without writing an answer: one last turn, tools off, from what it found.
+            r = send(chat, question)
+            calls = 1
+            while tools and r.function_calls and calls < MAX_MODEL_CALLS:
+                r = send(chat, [types.Part.from_function_response(name=fc.name, response={"result": call(fc)})
+                                for fc in r.function_calls])
+                calls += 1
+            if tools and (r.function_calls or not (r.text or "").strip()):
+                # It used every model call without writing an answer: one last turn, tools off, from what it found.
                 last = cfg.model_copy(update={"tool_config": types.ToolConfig(
                     function_calling_config=types.FunctionCallingConfig(mode="NONE"))})
-                r = chat.send_message("You have used all your queries. Answer now from what they returned; if they do "
-                                      "not settle the question, say what they show.", config=last)
+                r = send(chat, "You have used all your queries. Answer now from what they returned; if they do "
+                               "not settle the question, say what they show.", config=last)
             break
+        except OverBudget as e:
+            if meter is not None and meter.over:
+                raise  # the run's cap: the caller stops the whole run
+            return {"error": f"Stopped to keep the cost down. {e}.", "queries": s.queries if s else [], "route": route,
+                    "usage": _usage(spent, r)}
         except (errors.APIError, httpx.TransportError) as e:
             # Busy, briefly unavailable or not answering: wait and try again (5, 15, 45, 90 seconds), then give up plainly.
             code = getattr(e, "code", None) if isinstance(e, errors.APIError) else type(e).__name__
@@ -262,24 +294,31 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
                    403: f"{route} refused the request: the project may not allow this model.",
                    404: f"{route} does not have the model {model}."}.get(code, f"{route} returned {code}: {e.message}")
             return {"error": msg, "queries": s.queries if s else [], "route": route}
-    u = r.usage_metadata
     return {"answer": (r.text or "").strip(), "queries": search.queries if search is not None else (s.queries if s else []),
-            "model": model, "route": route,
-            "usage": {"input": getattr(u, "prompt_token_count", None), "output": getattr(u, "candidates_token_count", None)}}
+            "model": model, "route": route, "usage": _usage(spent, r)}
 
 
-def answer_by_search(question: str, search, system_extra: str = "") -> dict:
+def _usage(spent: Meter, last) -> dict:
+    """What one answer used, over every model call it made, and the size of its context when it answered."""
+    u = getattr(last, "usage_metadata", None)
+    g = lambda k: (getattr(u, k, None) or 0) if u is not None else 0
+    return {**spent.summary(), "context": g("prompt_token_count") + (g("response_token_count") or g("candidates_token_count"))}
+
+
+def answer_by_search(question: str, search, system_extra: str = "", meter: Meter | None = None) -> dict:
     """The plain-search comparison: the same facts as text documents (provenome.flat), with keyword search only."""
     if provider() != "gemini":
         return {"error": "The plain-search comparison runs on Gemini (set PROVENOME_GCP_PROJECT).", "queries": []}
     try:
-        return _answer_gemini(question, None, system_extra, search=search)
+        return _answer_gemini(question, None, system_extra, search=search, meter=meter)
+    except OverBudget:
+        raise
     except Exception as e:
         return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": search.queries}
 
 
 def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "",
-           session: "_Session | None" = None) -> dict:
+           session: "_Session | None" = None, meter: Meter | None = None) -> dict:
     """The model's answer. With a store path it may query the store; without one it answers from what it already knows.
 
     Returns {"answer", "queries", "model", "route"} or {"error", ...}.
@@ -289,7 +328,9 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
         system_extra = f"\nThis paper's arXiv id is {path.stem.replace('_', '/')}." + system_extra
     if provider() == "gemini":
         try:
-            return _answer_gemini(question, s, system_extra)
+            return _answer_gemini(question, s, system_extra, meter=meter)
+        except OverBudget:
+            raise
         except Exception as e:  # a missing Google sign-in raises here
             return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": s.queries if s else []}
     try:
@@ -303,6 +344,7 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
                 system=ALONE + system_extra,
                 messages=[{"role": "user", "content": question}], **extra,
             )
+            _count_claude(meter, final)
         else:
             @beta_tool
             def run_cypher(query: str) -> str:
@@ -332,19 +374,27 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
                 tools=[run_cypher, get_schema, run_library_cypher], output_config={"effort": "medium"},
                 messages=[{"role": "user", "content": question}], **extra,
             )
-            final = runner.until_done()
+            for final in runner:  # every message of the tool loop, so each call's usage is counted
+                _count_claude(meter, final)
     except Exception as e:  # turned into a message the page can show
         return {"error": _explain(e, route), "queries": s.queries if s else [], "route": route}
     if final.stop_reason == "refusal":
         return {"error": "Claude declined to answer this question.", "queries": s.queries if s else [], "route": route}
     text = "\n".join(b.text for b in final.content if b.type == "text").strip()
     return {"answer": text, "queries": s.queries if s else [], "model": final.model, "route": route,
-            "usage": {"input": final.usage.input_tokens, "output": final.usage.output_tokens}}
+            "usage": {"context": final.usage.input_tokens + final.usage.output_tokens}}
 
 
-def ask(path: Path, lock: threading.Lock, question: str) -> dict:
+def _count_claude(meter: Meter | None, message) -> None:
+    """Claude's tokens (no euro price is set for Claude in spend.PRICES, so a cap cannot apply to it)."""
+    if meter is not None:
+        u = message.usage
+        meter.add(MODEL, u.input_tokens + (u.cache_read_input_tokens or 0), u.cache_read_input_tokens or 0, u.output_tokens)
+
+
+def ask(path: Path, lock: threading.Lock, question: str, meter: Meter | None = None) -> dict:
     """Answer from the paper's store; "outputs" holds what each query returned, for the ledger (not sent to the page)."""
     s = _Session(path, lock)
-    r = answer(question, path, lock, session=s)
+    r = answer(question, path, lock, session=s, meter=meter)
     r["outputs"] = list(s.outputs)
     return r

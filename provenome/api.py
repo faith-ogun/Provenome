@@ -39,6 +39,10 @@ app.add_middleware(GZipMiddleware, minimum_size=2000)
 # so a public link cannot run up the model's bill. Locally neither applies.
 HOSTED = os.environ.get("PROVENOME_HOSTED") == "1"
 ASK_DAILY = int(os.environ.get("PROVENOME_ASK_DAILY", "40"))
+# The online copy also stops at a euro figure a day, measured two ways: its own count of every model call (spend.Meter)
+# and Google's meter for the whole project (Cloud Monitoring), which survives the container restarting.
+ASK_DAILY_EUR = float(os.environ.get("PROVENOME_ASK_DAILY_EUR", "2"))
+_spent: dict = {"day": None, "meter": None}
 _asked = {"day": "", "n": 0}
 
 
@@ -594,8 +598,16 @@ def _remember(arxiv: str, question: str, result: dict) -> None:
         threading.Thread(target=_reledger, daemon=True).start()
 
 
-def _question(arxiv: str, body: Question) -> tuple[Path, str]:
-    """The store and the question, after the online copy's daily cap."""
+def _todays_meter():
+    from .spend import Meter
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    if _spent["day"] != today:
+        _spent.update(day=today, meter=Meter(cap=ASK_DAILY_EUR, label="Today's answers on this online copy"))
+    return _spent["meter"]
+
+
+def _question(arxiv: str, body: Question):
+    """The store, the question and the meter to count it on, after the online copy's daily caps."""
     q = body.question.strip()[:2000]
     if not q:
         raise HTTPException(400, "Type a question first.")
@@ -607,8 +619,19 @@ def _question(arxiv: str, body: Question) -> tuple[Path, str]:
         if _asked["n"] >= ASK_DAILY:
             raise HTTPException(429, f"This online copy answers {ASK_DAILY} questions a day, and today's are used up. "
                                      "Every other page works, and Ask runs without a limit on your own machine (./run.sh).")
+        meter = _todays_meter()
+        try:
+            from .spend import today_eur
+            measured = today_eur(os.environ.get("PROVENOME_GCP_PROJECT", ""))
+        except Exception:  # no reading, no spending
+            raise HTTPException(503, "Ask is paused on this online copy: its cost meter could not be read. Every other "
+                                     "page works, and Ask runs on your own machine (./run.sh).")
+        if max(measured, meter.eur) >= ASK_DAILY_EUR:
+            raise HTTPException(429, f"This online copy spends at most EUR {ASK_DAILY_EUR:.2f} a day on answers, and "
+                                     "today's is used up. Every other page works, and Ask runs on your own machine (./run.sh).")
         _asked["n"] += 1
-    return path, q
+        return path, q, meter
+    return path, q, None
 
 
 @app.post("/api/papers/{arxiv}/ask")
@@ -616,8 +639,12 @@ def ask_paper(arxiv: str, body: Question):
     """The model answers from the store with read-only Cypher; the queries it ran come back too. One request for the
     whole answer: the site uses /asks instead, which also works behind a proxy that cuts requests at 60 seconds."""
     from .ask import ask
-    path, q = _question(arxiv, body)
-    result = ask(path, _lock(path), q)
+    from .spend import OverBudget
+    path, q, meter = _question(arxiv, body)
+    try:
+        result = ask(path, _lock(path), q, meter=meter)
+    except OverBudget as e:
+        return {"error": f"Stopped to keep the cost down. {e}.", "queries": []}
     _remember(arxiv, q, result)
     return result
 
@@ -629,14 +656,18 @@ ASKS: dict[str, dict] = {}
 def start_ask(arxiv: str, body: Question):
     """Start an answer in the background; follow it with GET /api/asks/{id}?since=&wait=."""
     from .ask import ask
-    path, q = _question(arxiv, body)
+    from .spend import OverBudget
+    path, q, meter = _question(arxiv, body)
     job = {"id": uuid.uuid4().hex[:12], "arxiv": arxiv, "question": q, "status": "running", "started": time.time(), "v": 0}
     ASKS[job["id"]] = job
 
     def work():
         try:
-            result = ask(path, _lock(path), q)
-            _remember(arxiv, q, result)
+            try:
+                result = ask(path, _lock(path), q, meter=meter)
+            except OverBudget as e:
+                result = {"error": f"Stopped to keep the cost down. {e}.", "queries": []}
+            _remember(arxiv, q, result)  # keeps answers only; drops what the queries returned before the page sees it
             job["result"], job["status"] = result, "done"
         except Exception as e:  # shown on the page
             job["status"], job["error"] = "failed", f"{type(e).__name__}: {e}"

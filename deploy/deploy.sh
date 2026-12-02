@@ -22,13 +22,16 @@ gcloud iam service-accounts describe "$RUN_SA" --project="$P" > /dev/null 2>&1 |
 }
 gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$RUN_SA" --role=roles/aiplatform.user \
   --condition=None --quiet > /dev/null
+# It also reads Google's meter (Cloud Monitoring) before each answer, to stop Ask at a euro figure a day (2 Dec 2026).
+gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$RUN_SA" --role=roles/monitoring.viewer \
+  --condition=None --quiet > /dev/null
 
 # Build from source with the Dockerfile, then serve it. One instance at most keeps the Ask cap exact and the bill
 # small. Long work (Ask, Add a paper) runs in the background and the pages follow it with 25-second long polls, which
 # keep the CPU on (Cloud Run gives it only while a request is open) and stay inside Firebase Hosting's 60-second limit.
 gcloud run deploy provenome --source . --project="$P" --region="$R" --service-account="$RUN_SA" \
   --allow-unauthenticated --min-instances=0 --max-instances=1 --memory=2Gi --cpu=1 --timeout=600 --cpu-boost \
-  --set-env-vars=PROVENOME_GCP_PROJECT=$P,PROVENOME_GCP_REGION=global,PROVENOME_PROVIDER=gemini,PROVENOME_GEMINI_MODEL=gemini-4-neon,PROVENOME_ASK_DAILY=40 \
+  --set-env-vars=PROVENOME_GCP_PROJECT=$P,PROVENOME_GCP_REGION=global,PROVENOME_PROVIDER=gemini,PROVENOME_GEMINI_MODEL=gemini-4-neon,PROVENOME_ASK_DAILY=40,PROVENOME_ASK_DAILY_EUR=2,PROVENOME_MAX_EUR_PER_ANSWER=0.5 \
   --quiet
 
 # The address people use, https://provenome.web.app: a Firebase Hosting site (firebase.json "site") whose every path
