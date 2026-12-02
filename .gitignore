@@ -56,3 +56,8 @@ store/answers/*.local.json
 
 # Firebase deploy cache
 .firebase/
+
+# Big renders for the video (overlays, recordings); the scripts and drafts in submission/ are tracked
+submission/**/*.mov
+submission/**/*.mp4
+submission/overlays/node_modules/
