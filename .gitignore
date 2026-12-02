@@ -60,4 +60,4 @@ store/answers/*.local.json
 # Big renders for the video (overlays, recordings); the scripts and drafts in submission/ are tracked
 submission/**/*.mov
 submission/**/*.mp4
-submission/overlays/node_modules/
+submission/overlay-src/node_modules/
