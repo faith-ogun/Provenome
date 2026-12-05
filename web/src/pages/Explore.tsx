@@ -208,7 +208,7 @@ export function ExplorePage({ store }: { store?: string }) {
         {where === 'tab' ? (
           <section className="card card-pad stack">
             <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in a web page</h2></div>
-            <p className="muted">With <code>npm install @relate/relate-wasm@1.4.0</code>. The browser build holds a graph in memory, so the page loads the store from its load script, <code className="path">/api/papers/{arxiv}/snapshot</code>, made from <code className="path">{data.file}</code>:</p>
+            <p className="muted">With <code>npm install @relate/relate-wasm@1.5.0</code>. The browser build holds a graph in memory, so the page loads the store from its load script, <code className="path">/api/papers/{arxiv}/snapshot</code>, made from <code className="path">{data.file}</code>:</p>
             <pre className="query">{`import init, { RelateDb } from "@relate/relate-wasm";
 
 await init();
@@ -224,7 +224,7 @@ const { rows } = JSON.parse(db.execute(query, null));`}</pre>
         ) : (
           <section className="card card-pad stack">
             <div className="section-title"><h2><Code2 size={20} style={{ verticalAlign: -3 }} /> The same query in Python</h2></div>
-            <p className="muted">From the repository’s root, with <code>pip install relate-db==1.4.0</code>:</p>
+            <p className="muted">From the repository’s root, with <code>pip install relate-db==1.5.0</code>:</p>
             <pre className="query">{`import relate
 
 conn = relate.connect("${data.file}", read_only=True)
@@ -256,12 +256,12 @@ function WhereStatus({ where, tab }: { where: Where; tab: TabState }) {
   if (tab.status === 'failed') return <span className="chip fail"><CircleAlert />Could not load</span>;
   if (tab.status === 'ready' && tab.loaded) {
     const t = tab.loaded.ms < 1000 ? `${tab.loaded.ms} ms` : `${(tab.loaded.ms / 1000).toFixed(1)} s`;
-    return <span className="chip brand" title={`${n(tab.loaded.nodes)} nodes and ${n(tab.loaded.relationships)} relationships in Relate 1.4.0 (WebAssembly)`}><Cpu />Loaded into this tab in {t}</span>;
+    return <span className="chip brand" title={`${n(tab.loaded.nodes)} nodes and ${n(tab.loaded.relationships)} relationships in Relate 1.5.0 (WebAssembly)`}><Cpu />Loaded into this tab in {t}</span>;
   }
   if (tab.status === 'loading' && tab.total) {
     return <span className="chip brand"><Cpu />Loading into this tab: {Math.round(((tab.done ?? 0) / tab.total) * 100)}%</span>;
   }
-  return <span className="chip brand"><Cpu />Relate 1.4.0 in this tab</span>;
+  return <span className="chip brand"><Cpu />Relate 1.5.0 in this tab</span>;
 }
 
 const WRITES: Record<string, [string, string]> = {

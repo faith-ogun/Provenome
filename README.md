@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Relate_1.4.0-one_file_per_paper-018BFF" alt="Relate 1.4.0, one single-file store per paper">
+  <img src="https://img.shields.io/badge/Relate_1.5.0-one_file_per_paper-018BFF" alt="Relate 1.5.0, one single-file store per paper">
   <img src="https://img.shields.io/badge/tests-84_passing-2ea043" alt="84 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
@@ -72,7 +72,7 @@ Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 D
 
 ## How it uses Relate
 
-- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`, and `store/library.rl` links them; it is rebuilt from the paper stores in under a second when the server starts or a paper is added. `store/ledger.rl` keeps every answer Ask has given, rebuilt from `store/answers/` the same way. Explore also runs Relate’s browser build (`@relate/relate-wasm` 1.4.0), which holds a graph in memory, so the page replays a load script exported from the store (`provenome/snapshot.py`); HyenaDNA’s store loads in about a second.
+- **Mode:** single file. Each paper is one store, `store/<arxiv-id>.rl`, and `store/library.rl` links them; it is rebuilt from the paper stores in under a second when the server starts or a paper is added. `store/ledger.rl` keeps every answer Ask has given, rebuilt from `store/answers/` the same way. Explore also runs Relate’s browser build (`@relate/relate-wasm` 1.5.0), which holds a graph in memory, so the page replays a load script exported from the store (`provenome/snapshot.py`); HyenaDNA’s store loads in about a second.
 - **Why this mode:** a paper’s whole history fits in one file you can commit, email to a co-reviewer or attach to a review. It opens in milliseconds with no server, the site and the agent open it read-only, and the pipeline writes a fresh file and renames it into place, which respects Relate’s one-writer rule.
 - **What the graph models:** `Paper`, `Version`, `Table`, `Number`, `Claim`, `Check`, `Repo`, `Commit`, `File`, `Issue`, `Checkpoint`, `Revision`, `Rebuild` and `Note`, joined by `VALUE_IN` and `DRAFT_IN` (a number’s printed and hidden values per version), `OF`, `IN`, `CITES`, `FLAGS`, `TOUCHES`, `MENTIONS`, `REVISION`, `REBUILDS` and `ABOUT`. The question only a traversal answers: for this number, which versions disagree, which commits and checkpoint revisions fall between them, which issues name its table, and which claims rest on that table. That is four hops with a time filter on every one. The library store adds `Result`, `Report`, `Name` and `Table` nodes: each paper’s value for the same result is a `Report` `OF` that `Result`, and `SAME_RESULT {verdict}` compares another paper’s report with every version of the paper that introduced the method. The ledger store holds each answer: `Answer` `RAN` `Query` `READ` `Number`, each number with its value `VALUE_IN` every version, and `AS_OF` the version that was current when the question was asked. So one query lists the answers given before a version that changed a number they read: the answers to ask again.
 - **Relate features in use:** Cypher with `UNWIND` batches, `EXISTS` subqueries and `UNION`; a full-text (BM25) index over every table’s caption and row and column names, searched and then traversed in one statement (`SEARCH t IN (FULLTEXT INDEX table_text FOR $text LIMIT 25)`, then `MATCH (t)-[:IN]->(p:Paper)`); the schema procedures behind the Explore page; uniqueness constraints and an index on commit dates; read-only connections, which the engine enforces, so the agent’s write attempts are refused by Relate itself; and the WebAssembly build in the page, checked against Python on every push: 136 queries return the same rows in the same order in both (`tests/test_browser.py`).
@@ -183,7 +183,7 @@ assets/readme/      the logo, the GIF and the schema figure above
 
 | Layer | Technology |
 |---|---|
-| Graph | Relate by Neo4j 1.4.0, single-file stores, Cypher; `@relate/relate-wasm` 1.4.0 in the browser |
+| Graph | Relate by Neo4j 1.5.0, single-file stores, Cypher; `@relate/relate-wasm` 1.5.0 in the browser |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
 | Site | React 18, TypeScript, Vite, lucide icons, Figtree |
 | Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
