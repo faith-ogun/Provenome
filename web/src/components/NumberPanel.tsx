@@ -30,7 +30,7 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
   const rb = d.rebuild?.rebuild;
   const fails = d.checks.filter((c) => c.severity === 'fail');
   const TABS: { id: Tab; label: string; icon: typeof Route; show: boolean }[] = [
-    { id: 'story', label: 'Where it came from', icon: Route, show: true },
+    { id: 'story', label: 'History', icon: Route, show: true },
     { id: 'graph', label: 'Graph', icon: Share2, show: true },
     { id: 'rebuild', label: 'Rebuild', icon: Laptop, show: !!rb },
     { id: 'query', label: 'Query', icon: Braces, show: true },
@@ -118,7 +118,7 @@ export function NumberPanel({ arxiv, slug, versions, onClose }: { arxiv: string;
   );
 }
 
-/** Turn the API's answer into the chain shown in "Where it came from". */
+/** Turn the API's answer into the chain shown in the History tab. */
 function story(d: NumberDetail, at: string | null, versions: Version[]): Step[] {
   const s: Step[] = [];
   const atIdx = versions.findIndex((v) => v.name === at);

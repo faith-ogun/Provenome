@@ -356,6 +356,8 @@ pre.query { margin: 0; padding: 16px; border-radius: var(--r-md); background: #1
 /* -------------------------------------------------------------- responsive */
 @media (max-width: 1360px) {
   .workspace { grid-template-columns: minmax(0, 1fr) 420px; }
+  .tabs { gap: 0; }
+  .tabs button { padding: 10px 10px; gap: 6px; }
 }
 @media (max-width: 1180px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
