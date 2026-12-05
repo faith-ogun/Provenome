@@ -349,6 +349,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
     errors = sum(1 for r in results for c in conds_run if r.get(c, {}).get("error") or c not in r)
     score = {c: sum(r.get(c, {}).get("correct", False) for r in results) for c in conds_run}
     public = re.sub(r" \([^)]*\)$", "", route)  # the saved report leaves out the Google Cloud project id
+    results = json.loads(json.dumps(results).replace(json.dumps(route)[1:-1], json.dumps(public)[1:-1]))  # error texts too
     report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": public, "n": len(results),
               "score": score, "errors": errors, "cost": cost, "budget": budget, "results": results}
     stamp = report["when"].replace(":", "").replace("-", "")
@@ -365,10 +366,14 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
 
 def _budget_markdown() -> str:
     """The equal-budget runs side by side: for each budget, the latest run's score for plain search and the store."""
-    runs = {}
+    runs, spent, retried = {}, {}, {}
     for f in sorted((EVALS / "results").glob("budget*-*.json")):
         r = json.loads(f.read_text())
-        runs[r["budget"]] = r  # the latest run per budget wins (files sort by time)
+        b = r["budget"]
+        if b in runs:  # a later run of the same budget resumes the earlier one: it reruns only the answers lost to errors
+            retried[b] = retried.get(b, 0) + runs[b].get("errors", 0)
+        runs[b] = r  # the latest run per budget wins (files sort by time)
+        spent[b] = spent.get(b, 0) + r.get("cost", {}).get("eur", 0)  # each run pays only for what it ran
     lines = ["# The same budget of queries for both arms", "",
              "Each tool arm gets the same number of queries per answer, then must answer from what they returned. "
              "Plain search reads the same facts as short text documents behind a keyword search; the store answers with "
@@ -384,9 +389,29 @@ def _budget_markdown() -> str:
         c = lambda rows, k: sum(1 for x in rows if x.get(k, {}).get("correct"))
         lines.append(f"| {b} | {c(res, 'search')} of {len(res)} | {c(res, 'with_store')} of {len(res)} | "
                      f"{c(held, 'search')} of {len(held)} | {c(held, 'with_store')} of {len(held)} | "
-                     f"EUR {r.get('cost', {}).get('eur', 0):.2f} |")
-    lines += ["", f"Model: {next(iter(runs.values()))['route'] if runs else 'none yet'}. Every model call was counted and "
-              "priced (`provenome/spend.py`).", ""]
+                     f"EUR {spent[b]:.2f} |")
+    arm = {"search": "plain search", "with_store": "the store"}
+    notes = []
+    for b in sorted(runs):
+        left = {k: sum(1 for x in runs[b]["results"] if x.get(k, {}).get("error")) for k in arm}
+        left_text = " and ".join(f"{n} of {arm[k]}'s" for k, n in left.items() if n)
+        if retried.get(b):
+            notes.append(f"With {b} queries, {retried[b]} answers stopped on an error from the model's provider before "
+                         "reaching the grader and were run again; an answer that reached the grader is never rerun.")
+        if left_text:
+            notes.append(f"{left_text[0].upper() + left_text[1:]} answers still end in a provider error and count as misses "
+                         "(the same command retries them).")
+    lines += [""] + ([" ".join(notes), ""] if notes else []) + [
+              f"Model: {next(iter(runs.values()))['route'] if runs else 'none yet'}. Every model call was counted and "
+              "priced (`provenome/spend.py`); the cost covers every run.", ""]
+    mark = lambda a: "error" if a.get("error") else f"{'right' if a.get('correct') else 'wrong'} ({a.get('final') or 'no answer'})"
+    for b in sorted(runs):
+        differ = [x for x in runs[b]["results"] if x.get("search", {}).get("correct") != x.get("with_store", {}).get("correct")]
+        if differ:
+            lines += [f"## Where the two differ, with {b} queries", "", "| Question | Expected | Plain search | With the store |",
+                      "|---|---|---|---|"]
+            lines += [f"| {x['id']} | {x['expected']} | {mark(x['search'])} | {mark(x['with_store'])} |" for x in differ]
+            lines.append("")
     return "\n".join(lines)
 
 

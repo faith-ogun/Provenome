@@ -62,3 +62,6 @@ submission/**/*.mov
 submission/**/*.mp4
 submission/overlay-src/node_modules/
 census/.tmp-*
+
+# resumable progress of an evaluation run (holds the Google Cloud project id)
+evals/results/partial*.json
