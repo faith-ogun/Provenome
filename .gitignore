@@ -61,6 +61,11 @@ store/answers/*.local.json
 submission/**/*.mov
 submission/**/*.mp4
 submission/overlay-src/node_modules/
+# The video's recordings and renders (big; rebuilt by submission/video/record.js and assemble.py)
+submission/video/raw4k/
+submission/video/out4k/
+submission/video/audio/
+submission/video/node_modules/
 census/.tmp-*
 
 # resumable progress of an evaluation run (holds the Google Cloud project id)
