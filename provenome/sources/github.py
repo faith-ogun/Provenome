@@ -190,7 +190,8 @@ def _api(path: str, cache: Path, params: dict | None = None) -> object:
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "paper-history/0.1 (research client)"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
-    r = httpx.get(f"https://api.github.com{path}", params=params, headers=headers, timeout=60)
+    # follow_redirects: a repository that was renamed or moved answers 301 (DNABERT-2's did, 5 Dec 2026)
+    r = httpx.get(f"https://api.github.com{path}", params=params, headers=headers, timeout=60, follow_redirects=True)
     r.raise_for_status()
     data = r.json()
     f.parent.mkdir(parents=True, exist_ok=True)

@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.4.0-one_file_per_paper-018BFF" alt="Relate 1.4.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-83_passing-2ea043" alt="83 tests passing">
+  <img src="https://img.shields.io/badge/tests-84_passing-2ea043" alt="84 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
