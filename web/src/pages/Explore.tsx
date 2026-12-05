@@ -137,7 +137,7 @@ export function ExplorePage({ store }: { store?: string }) {
             : store === 'ledger'
             ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the ledger: every answer Ask has given, each query it ran, and the numbers those queries read, with their values in every version. It is rebuilt from <code className="path">store/answers/</code> when the server starts and after every answer, so when a paper posts a version that changes a number, the answers that relied on it can be found.</>
             : <><code className="path">{data.file}</code> ({size(data.bytes)}) is this paper’s Relate store, committed with the code. Every page here reads it with Cypher.</>}
-          {' '}Click a box or a relationship to query it, or write your own below.
+          {' '}Click a label to see what points to it and what it points to; each relationship runs as a query, or write your own below.
         </p>
       </div>
 
@@ -146,9 +146,7 @@ export function ExplorePage({ store }: { store?: string }) {
           <h2><Network size={20} style={{ verticalAlign: -3 }} /> What the graph holds</h2>
           <span className="chip neutral">{data.labels.length} labels · {new Set(data.links.map((l) => l.rel)).size} relationship types</span>
         </div>
-        <div className="schema-scroll">
-          <SchemaView labels={data.labels} links={data.links} onPick={(q) => load(q, null, true)} />
-        </div>
+        <SchemaView labels={data.labels} links={data.links} onPick={(q) => load(q, null, true)} />
       </section>
 
       <section className="card card-pad console" ref={consoleRef}>

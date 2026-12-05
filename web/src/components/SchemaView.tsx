@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import dagre from '@dagrejs/dagre';
 import type { LucideIcon } from 'lucide-react';
 import {
   FileText, Layers, Table2, Hash, Quote, ShieldAlert, FolderGit2, GitCommitHorizontal, FileCode,
   MessageSquareWarning, Package, History, NotebookPen, Laptop, Circle, Target, Tag, MessageSquareQuote, Braces,
+  ArrowDownToLine, ArrowDownFromLine, Play,
 } from 'lucide-react';
+import { Tile } from './kinds';
 
 export type SchemaLabel = { label: string; n: number; properties: string[] };
 export type SchemaLink = { source: string; rel: string; target: string; n: number };
@@ -32,128 +35,271 @@ export const LABEL_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
 };
 export const look = (label: string) => LABEL_LOOK[label] ?? { icon: Circle, color: 'faint' };
 
-/* Fixed places: the paper's side across the top, the code's side along the bottom, reviewer material between. */
-const PLACE: Record<string, [number, number]> = {
-  Paper: [110, 100], Version: [390, 100], Claim: [670, 100], Check: [950, 100],
-  Table: [390, 290], Number: [670, 290], Rebuild: [950, 290],
-  Note: [575, 378],
-  Repo: [110, 460], Issue: [390, 460], Commit: [670, 460], Checkpoint: [950, 460],
-  File: [720, 548], Revision: [950, 548],
-  // the library store
-  Result: [550, 290], Report: [550, 100], Name: [950, 290],
-  // the ledger store
-  Answer: [110, 290], Query: [390, 290],
-};
-const SPARE: [number, number][] = [[110, 290], [110, 548], [390, 548]];
-/* Edges that would cross a box if drawn straight bend around it. */
-const BEND: Record<string, [number, number]> = {
-  'Check>Version': [670, -40],
-  'Commit>Repo': [390, 600],
-  'Checkpoint>Repo': [480, 660],
-};
-const W = 1100, H = 600, BW = 168, BH = 56;
+const BW = 156, BH = 58;            // a label's box
+const CHAR = 9.05, LINE = 20;        // 15px JetBrains Mono: width of a character, height of a line
+const PREFERRED = ['Answer', 'Number', 'Report'];  // what the page opens on, when the store has it
 
-type Box = { x: number; y: number; w: number; h: number };
-const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+type Pt = { x: number; y: number };
+type Pair = { key: string; source: string; target: string; rels: SchemaLink[]; total: number };
+type Edge = Pair & { pts: Pt[]; loop: boolean };
+type Rect = { x: number; y: number; w: number; h: number };
+
+const fmt = (x: number) => x.toLocaleString('en-GB');
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const nodeQuery = (l: string) => `MATCH (n:${l})\nRETURN n\nLIMIT 25`;
+const relQuery = (r: SchemaLink) => `MATCH (a:${r.source})-[r:${r.rel}]->(b:${r.target})\nRETURN a, r, b\nLIMIT 25`;
+
+/** Relationships go top to bottom, so every arrow points down: the label at the tail points to the label at the head,
+ *  the way Cypher writes it, (a)-[:REL]->(b). Each pair of labels gets one line, whatever the number of types. */
+function layout(labels: SchemaLabel[], links: SchemaLink[]) {
+  const pairs = new Map<string, Pair>();
+  for (const r of links) {
+    const key = `${r.source}>${r.target}`;
+    const p = pairs.get(key) ?? { key, source: r.source, target: r.target, rels: [], total: 0 };
+    p.rels.push(r); p.total += r.n; pairs.set(key, p);
+  }
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({ rankdir: 'TB', nodesep: 22, ranksep: 74, edgesep: 8, marginx: 6, marginy: 10 });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const l of labels) g.setNode(l.label, { width: BW, height: BH });
+  for (const p of pairs.values()) {
+    if (p.source !== p.target && g.hasNode(p.source) && g.hasNode(p.target)) {
+      g.setEdge(p.source, p.target, { weight: 1 + Math.log10(p.total + 1), minlen: 1 });
+    }
+  }
+  dagre.layout(g);
+  const pos: Record<string, Pt> = {};
+  for (const l of labels) { const v = g.node(l.label); pos[l.label] = { x: v.x, y: v.y }; }
+
+  // Each line leaves from the bottom of its tail and enters the top of its head; several lines on one side are
+  // spread along it in the order of where they go, so they do not cross at the box.
+  const edges: Edge[] = [...pairs.values()].filter((p) => pos[p.source] && pos[p.target]).map((p) => {
+    if (p.source === p.target) return { ...p, pts: [], loop: true };
+    const raw = (g.edge(p.source, p.target)?.points ?? []) as Pt[];
+    return { ...p, pts: raw.slice(1, -1), loop: false };
+  });
+  const spread = (side: 'out' | 'in') => {
+    const by = new Map<string, Edge[]>();
+    for (const e of edges.filter((e) => !e.loop)) {
+      const at = side === 'out' ? e.source : e.target;
+      by.set(at, [...(by.get(at) ?? []), e]);
+    }
+    for (const [at, list] of by) {
+      const toward = (e: Edge) => (side === 'out' ? (e.pts[0] ?? pos[e.target]).x : (e.pts[e.pts.length - 1] ?? pos[e.source]).x);
+      list.sort((a, b) => toward(a) - toward(b));
+      const step = list.length > 1 ? Math.min(24, (BW - 36) / (list.length - 1)) : 0;
+      list.forEach((e, i) => {
+        const x = pos[at].x + (i - (list.length - 1) / 2) * step;
+        if (side === 'out') e.pts = [{ x, y: pos[at].y + BH / 2 }, ...e.pts];
+        else e.pts = [...e.pts, { x, y: pos[at].y - BH / 2 - 3 }];
+      });
+    }
+  };
+  spread('out'); spread('in');
+  const gr = g.graph();
+  // room on the right for a loop and its label
+  const right = Math.max(0, ...edges.filter((e) => e.loop).map((e) =>
+    pos[e.source].x + BW / 2 + 60 + (Math.max(...e.rels.map((r) => `${r.rel} ${fmt(r.n)}`.length)) * CHAR + 18) + 8));
+  return { pos, edges, width: Math.ceil(Math.max(gr.width ?? 600, right)), height: Math.ceil(gr.height ?? 300) };
+}
+
+/** A smooth line through the points that leaves and arrives vertically. */
+function path(pts: Pt[]) {
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], m = (a.y + b.y) / 2;
+    d += ` C ${a.x} ${m}, ${b.x} ${m}, ${b.x} ${b.y}`;
+  }
+  return d;
+}
+function along(pts: Pt[], seg: number, t: number): Pt {
+  const a = pts[seg], b = pts[seg + 1], m = (a.y + b.y) / 2, u = 1 - t;
+  return {
+    x: u ** 3 * a.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t ** 3 * b.x,
+    y: u ** 3 * a.y + 3 * u * u * t * m + 3 * u * t * t * m + t ** 3 * b.y,
+  };
+}
+const loopPath = (c: Pt) => {
+  const x = c.x + BW / 2;
+  return `M ${x} ${c.y - 12} C ${x + 56} ${c.y - 40}, ${x + 56} ${c.y + 40}, ${x + 3} ${c.y + 12}`;
+};
 
 export function SchemaView({ labels, links, onPick }: {
   labels: SchemaLabel[]; links: SchemaLink[]; onPick: (cypher: string) => void;
 }) {
+  const { pos, edges, width, height } = useMemo(() => layout(labels, links), [labels, links]);
+  const opening = useMemo(() => {
+    const degree = (l: string) => edges.filter((e) => e.source === l || e.target === l).length;
+    return PREFERRED.find((p) => pos[p]) ?? [...labels].sort((a, b) => degree(b.label) - degree(a.label))[0]?.label ?? null;
+  }, [labels, edges, pos]);
+  const [selected, setSelected] = useState<string | null>(opening);
   const [hover, setHover] = useState<string | null>(null);
+  const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+  useEffect(() => setSelected(opening), [opening]);
+  const focus = hover ?? selected;
 
-  const layout = useMemo(() => {
-    const pos: Record<string, [number, number]> = {};
-    let spare = 0;
-    for (const l of labels) pos[l.label] = PLACE[l.label] ?? SPARE[spare++ % SPARE.length];
-    // Group relationships by direction between two labels: one line, one label per relationship type.
-    const groups = new Map<string, SchemaLink[]>();
-    for (const k of links) {
-      if (!pos[k.source] || !pos[k.target]) continue;
-      const key = `${k.source}>${k.target}`;
-      groups.set(key, [...(groups.get(key) ?? []), k]);
-    }
-    const boxes: Box[] = Object.values(pos).map(([x, y]) => ({ x: x - BW / 2, y: y - BH / 2, w: BW, h: BH }));
-    const placed: Box[] = [];
-    const edges = [...groups.entries()].map(([key, rels]) => {
-      const [sx, sy] = pos[rels[0].source], [tx, ty] = pos[rels[0].target];
-      const lines0 = rels.map((r) => `${r.rel} ${r.n.toLocaleString('en-GB')}`);
-      if (rels[0].source === rels[0].target) {
-        // A relationship from a label to itself loops out of the box's right side.
-        const w = Math.max(...lines0.map((s) => s.length)) * 9.2 + 18, h = lines0.length * 21 + 6;
-        const spot: [number, number] = [sx + BW / 2 + 70 + w / 2, sy];
-        placed.push({ x: spot[0] - w / 2, y: spot[1] - h / 2, w, h });
-        const total = rels.reduce((a, r) => a + r.n, 0);
-        return { key, rels, lines: lines0, w, h, spot, width: 1.4 + Math.log10(total + 1) * 1.1,
-          d: `M ${sx + BW / 2} ${sy - 14} C ${sx + BW / 2 + 80} ${sy - 70}, ${sx + BW / 2 + 80} ${sy + 70}, ${sx + BW / 2 + 4} ${sy + 14}` };
+  const role = (e: Edge) => (e.source === focus ? 'out' : e.target === focus ? 'in' : null);
+  const near = (l: string) => l === focus || edges.some((e) => role(e) && (e.source === l || e.target === l));
+
+  // Labels only on the focused label's lines, placed where they cover no box and no other label.
+  const tags = useMemo(() => {
+    const boxes: Rect[] = Object.values(pos).map((p) => ({ x: p.x - BW / 2 - 8, y: p.y - BH / 2 - 8, w: BW + 16, h: BH + 16 }));
+    const placed: Rect[] = [];
+    return edges.filter((e) => e.source === focus || e.target === focus).map((e) => {
+      const lines = e.rels.map((r) => `${r.rel} ${fmt(r.n)}`);
+      const w = Math.max(...lines.map((s) => s.length)) * CHAR + 18, h = lines.length * LINE + 8;
+      let at: Pt;
+      if (e.loop) {
+        at = { x: pos[e.source].x + BW / 2 + 60 + w / 2, y: pos[e.source].y };
+      } else {
+        // the stretch of the line nearest its middle, then a little either way if that spot is taken
+        const mid = (e.pts[0].y + e.pts[e.pts.length - 1].y) / 2;
+        let seg = 0;
+        for (let i = 0; i < e.pts.length - 1; i++) {
+          if (Math.abs((e.pts[i].y + e.pts[i + 1].y) / 2 - mid) < Math.abs((e.pts[seg].y + e.pts[seg + 1].y) / 2 - mid)) seg = i;
+        }
+        at = along(e.pts, seg, 0.5);
+        for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+          const c = along(e.pts, seg, t), r = { x: c.x - w / 2, y: c.y - h / 2, w, h };
+          if (!boxes.some((b) => overlaps(b, r)) && !placed.some((b) => overlaps(b, r))) { at = c; break; }
+        }
       }
-      const c = BEND[key] ?? [(sx + tx) / 2, (sy + ty) / 2];
-      const at = (t: number): [number, number] => [
-        (1 - t) ** 2 * sx + 2 * (1 - t) * t * c[0] + t ** 2 * tx,
-        (1 - t) ** 2 * sy + 2 * (1 - t) * t * c[1] + t ** 2 * ty,
-      ];
-      // The label goes at the middle of the line unless it would cover a box or another label.
-      const lines = rels.map((r) => `${r.rel} ${r.n.toLocaleString('en-GB')}`);
-      const w = Math.max(...lines.map((s) => s.length)) * 9.2 + 18, h = lines.length * 21 + 6;
-      let spot = at(0.5);
-      for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56]) {
-        const [x, y] = at(t);
-        const b = { x: x - w / 2, y: y - h / 2, w, h };
-        if (!boxes.some((o) => overlaps(o, b)) && !placed.some((o) => overlaps(o, b))) { spot = [x, y]; break; }
-      }
-      placed.push({ x: spot[0] - w / 2, y: spot[1] - h / 2, w, h });
-      // Stop the line at the edge of the target box so the arrowhead shows.
-      const [ex, ey] = at(0.98), dx = tx - ex, dy = ty - ey;
-      const k = Math.min(Math.abs((BW / 2 + 4) / (dx || 1e-9)), Math.abs((BH / 2 + 4) / (dy || 1e-9)));
-      const end: [number, number] = [tx - dx * k, ty - dy * k];
-      const total = rels.reduce((a, r) => a + r.n, 0);
-      return { key, rels, lines, w, h, spot, d: `M ${sx} ${sy} Q ${c[0]} ${c[1]} ${end[0]} ${end[1]}`, width: 1.4 + Math.log10(total + 1) * 1.1 };
+      placed.push({ x: at.x - w / 2, y: at.y - h / 2, w, h });
+      return { e, lines, w, h, at };
     });
-    return { pos, edges };
-  }, [labels, links]);
+  }, [edges, pos, focus]);
 
-  const lit = (key: string) => !hover || key.split('>').includes(hover);
-  // As tall as the boxes in use, so a small store (the library's) has no empty band underneath.
-  const height = Math.min(H, Math.max(...Object.values(layout.pos).map((p) => p[1])) + 80);
-
+  const chosen = labels.find((l) => l.label === selected);
   return (
-    <svg className="schema" viewBox={`0 0 ${W} ${height}`} role="img" aria-label="The labels in this store and the relationships between them, with counts">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-strong)" />
-        </marker>
-        <marker id="arrow-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--orange)" />
-        </marker>
-      </defs>
-      {layout.edges.map((e) => (
-        <path key={e.key} d={e.d} fill="none" stroke={hover && lit(e.key) ? 'var(--orange)' : 'var(--line-strong)'}
-          strokeWidth={e.width} opacity={lit(e.key) ? 1 : 0.25} markerEnd={`url(#${hover && lit(e.key) ? 'arrow-lit' : 'arrow'})`} />
-      ))}
-      {layout.edges.map((e) => (
-        <g key={`l${e.key}`} className="schema-rel" opacity={lit(e.key) ? 1 : 0.25}
-          onClick={() => onPick(`MATCH (a:${e.rels[0].source})-[r:${e.rels[0].rel}]->(b:${e.rels[0].target})\nRETURN a, r, b\nLIMIT 25`)}>
-          <title>{e.rels.map((r) => `(:${r.source})-[:${r.rel}]->(:${r.target}): ${r.n.toLocaleString('en-GB')}`).join('\n')}</title>
-          <rect x={e.spot[0] - e.w / 2} y={e.spot[1] - e.h / 2} width={e.w} height={e.h} rx={8} fill="var(--surface)" stroke="var(--line)" />
-          {e.lines.map((s, i) => (
-            <text key={s} x={e.spot[0]} y={e.spot[1] - e.h / 2 + 19 + i * 21} textAnchor="middle" fontSize={15} fontFamily="var(--mono)" fill="var(--muted)">{s}</text>
-          ))}
-        </g>
-      ))}
-      {labels.map((l) => {
-        const [x, y] = layout.pos[l.label];
-        const { icon: Icon, color } = look(l.label);
-        return (
-          <g key={l.label} className="schema-node" onMouseEnter={() => setHover(l.label)} onMouseLeave={() => setHover(null)}
-            onClick={() => onPick(`MATCH (n:${l.label})\nRETURN n\nLIMIT 25`)} opacity={!hover || hover === l.label || layout.edges.some((e) => lit(e.key) && e.key.split('>').includes(l.label)) ? 1 : 0.35}>
-            <title>{`${l.label}: ${l.n.toLocaleString('en-GB')} nodes\n${l.properties.join(', ')}`}</title>
-            <rect x={x - BW / 2} y={y - BH / 2} width={BW} height={BH} rx={14} fill="var(--surface)" stroke={`var(--${color})`} strokeWidth={hover === l.label ? 2.6 : 1.6} />
-            <rect x={x - BW / 2 + 10} y={y - 17} width={34} height={34} rx={10} fill={`var(--${color}-soft, var(--page))`} />
-            <Icon x={x - BW / 2 + 18} y={y - 9} width={18} height={18} color={`var(--${color})`} strokeWidth={2.2} />
-            <text x={x - BW / 2 + 54} y={y - 3} fontSize={16} fontWeight={800} fill="var(--ink)">{l.label}</text>
-            <text x={x - BW / 2 + 54} y={y + 16} fontSize={15} fill="var(--muted)">{l.n.toLocaleString('en-GB')}</text>
-          </g>
-        );
-      })}
-    </svg>
+    <div className="schema-wrap">
+      <div className="schema-scroll" style={{ flex: `1 1 ${width}px`, maxWidth: width }}>
+        <svg className="schema" viewBox={`0 0 ${width} ${height}`} style={{ minWidth: Math.min(width, 720) }} role="img"
+          aria-label="The labels in this store and the relationships between them. Every arrow points from the label that holds the relationship to the label it points to.">
+          <defs>
+            {(['rest', 'out', 'in'] as const).map((k) => (
+              <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth={k === 'rest' ? 9 : 11}
+                markerHeight={k === 'rest' ? 9 : 11} markerUnits="userSpaceOnUse" orient="auto">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill={k === 'out' ? 'var(--orange)' : k === 'in' ? 'var(--navy)' : 'var(--line-strong)'} />
+              </marker>
+            ))}
+          </defs>
+          {/* quiet lines first, so the focused ones draw on top */}
+          {[...edges].sort((a, b) => Number(!!role(a)) - Number(!!role(b))).map((e) => {
+            const r = role(e), hot = hoverEdge === e.key;
+            return (
+              <path key={e.key} d={e.loop ? loopPath(pos[e.source]) : path(e.pts)} fill="none"
+                stroke={r === 'out' ? 'var(--orange)' : r === 'in' ? 'var(--navy)' : 'var(--line-strong)'}
+                strokeWidth={(r ? 2 : 1.3) + (hot ? 1.5 : 0)} opacity={r || !focus ? 1 : 0.55}
+                markerEnd={`url(#arrow-${r ?? 'rest'})`} />
+            );
+          })}
+          {labels.map((l) => {
+            const p = pos[l.label];
+            if (!p) return null;
+            const { icon: Icon, color } = look(l.label);
+            const on = l.label === focus, isSel = l.label === selected;
+            return (
+              <g key={l.label} className="schema-node" tabIndex={0} role="button" aria-pressed={isSel}
+                aria-label={`${l.label}, ${fmt(l.n)} nodes`} opacity={near(l.label) ? 1 : 0.45}
+                onMouseEnter={() => setHover(l.label)} onMouseLeave={() => setHover(null)}
+                onClick={() => setSelected(l.label)}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSelected(l.label); } }}>
+                <rect x={p.x - BW / 2} y={p.y - BH / 2} width={BW} height={BH} rx={14}
+                  fill={isSel ? `var(--${color}-soft, var(--page))` : 'var(--surface)'}
+                  stroke={`var(--${color})`} strokeWidth={on ? 2.6 : 1.4} />
+                <rect x={p.x - BW / 2 + 10} y={p.y - 17} width={34} height={34} rx={10}
+                  fill={isSel ? 'var(--surface)' : `var(--${color}-soft, var(--page))`} />
+                <Icon x={p.x - BW / 2 + 18} y={p.y - 9} width={18} height={18} color={`var(--${color})`} strokeWidth={2.2} />
+                <text x={p.x - BW / 2 + 54} y={p.y - 3} fontSize={17} fontWeight={800} fill="var(--ink)">{l.label}</text>
+                <text x={p.x - BW / 2 + 54} y={p.y + 17} fontSize={15} fill="var(--muted)">{fmt(l.n)}</text>
+              </g>
+            );
+          })}
+          {tags.map(({ e, lines, w, h, at }) => {
+            const r = role(e);
+            return (
+              <g key={`t${e.key}`} className="schema-rel" onClick={() => onPick(relQuery(e.rels[0]))}
+                onMouseEnter={() => setHoverEdge(e.key)} onMouseLeave={() => setHoverEdge(null)}>
+                <title>{e.rels.map((x) => `(:${x.source})-[:${x.rel}]->(:${x.target}): ${fmt(x.n)}`).join('\n')}</title>
+                <rect x={at.x - w / 2} y={at.y - h / 2} width={w} height={h} rx={8} fill="var(--surface)"
+                  stroke={r === 'out' ? 'var(--orange)' : 'var(--navy)'} strokeWidth={1.2} />
+                {lines.map((s, i) => (
+                  <text key={s} x={at.x} y={at.y - h / 2 + 19 + i * LINE} textAnchor="middle" fontSize={15}
+                    fontFamily="var(--mono)" fill={r === 'out' ? 'var(--orange-ink)' : 'var(--navy)'}>{s}</text>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="schema-chips" role="group" aria-label="Pick a label">
+        {labels.map((l) => {
+          const { icon: Icon, color } = look(l.label);
+          return (
+            <button key={l.label} type="button" aria-pressed={l.label === selected} onClick={() => setSelected(l.label)}>
+              <Icon size={16} color={`var(--${color})`} /> {l.label} <span>{fmt(l.n)}</span>
+            </button>
+          );
+        })}
+      </div>
+      {chosen && (
+        <Inspector label={chosen} edges={edges} onPick={onPick} onHoverEdge={setHoverEdge} />
+      )}
+    </div>
+  );
+}
+
+/** The selected label: what points to it, what it points to, and a query for each. */
+function Inspector({ label, edges, onPick, onHoverEdge }: {
+  label: SchemaLabel; edges: Edge[]; onPick: (q: string) => void; onHoverEdge: (k: string | null) => void;
+}) {
+  const { icon, color } = look(label.label);
+  const inbound = edges.filter((e) => e.target === label.label).flatMap((e) => e.rels.map((r) => ({ e, r })));
+  const outbound = edges.filter((e) => e.source === label.label).flatMap((e) => e.rels.map((r) => ({ e, r })));
+  const byCount = (a: { r: SchemaLink }, b: { r: SchemaLink }) => b.r.n - a.r.n;
+  const Row = ({ e, r, dir }: { e: Edge; r: SchemaLink; dir: 'in' | 'out' }) => {
+    const other = dir === 'in' ? r.source : r.target;
+    const o = look(other);
+    return (
+      <li>
+        <button type="button" className={`sp-row ${dir}`} onClick={() => onPick(relQuery(r))}
+          onMouseEnter={() => onHoverEdge(e.key)} onMouseLeave={() => onHoverEdge(null)} onFocus={() => onHoverEdge(e.key)}
+          onBlur={() => onHoverEdge(null)} title={`(:${r.source})-[:${r.rel}]->(:${r.target}): run it`}>
+          {dir === 'in' && <span className="sp-other"><o.icon size={16} color={`var(--${o.color})`} />{other}</span>}
+          <code className="sp-type">{dir === 'in' ? `${r.rel} →` : `→ ${r.rel}`}</code>
+          {dir === 'out' && <span className="sp-other"><o.icon size={16} color={`var(--${o.color})`} />{other}</span>}
+          <span className="sp-n">{fmt(r.n)}</span>
+        </button>
+      </li>
+    );
+  };
+  return (
+    <aside className="schema-panel" aria-label={`${label.label}: its relationships`}>
+      <div className="schema-panel-head">
+        <Tile icon={icon} color={color} />
+        <div>
+          <b>{label.label}</b>
+          <span>{fmt(label.n)} {label.n === 1 ? 'node' : 'nodes'}</span>
+        </div>
+        <button type="button" className="btn" onClick={() => onPick(nodeQuery(label.label))}>
+          <Play size={15} /> Show {Math.min(25, label.n)}
+        </button>
+      </div>
+      {label.properties.length > 0 && (
+        <p className="schema-props">{label.properties.map((p) => <code key={p}>{p}</code>)}</p>
+      )}
+      <div className="sp-lists">
+        <div className="sp-list in">
+          <h3><ArrowDownToLine size={17} /> Points to {label.label}</h3>
+          {inbound.length ? <ul>{inbound.sort(byCount).map(({ e, r }) => <Row key={r.source + r.rel} e={e} r={r} dir="in" />)}</ul>
+            : <p className="sp-none">Nothing points to it.</p>}
+        </div>
+        <div className="sp-list out">
+          <h3><ArrowDownFromLine size={17} /> {label.label} points to</h3>
+          {outbound.length ? <ul>{outbound.sort(byCount).map(({ e, r }) => <Row key={r.rel + r.target} e={e} r={r} dir="out" />)}</ul>
+            : <p className="sp-none">It points to nothing.</p>}
+        </div>
+      </div>
+    </aside>
   );
 }

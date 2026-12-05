@@ -206,7 +206,7 @@ assets/readme/      the logo, the GIF and the schema figure above
 |---|---|
 | Graph | Relate by Neo4j 1.5.0, single-file stores, Cypher; `@relate/relate-wasm` 1.5.0 in the browser |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
-| Site | React 18, TypeScript, Vite, lucide icons, Figtree |
+| Site | React 18, TypeScript, Vite, dagre (graph layout), lucide icons, Figtree |
 | Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
 | Sources | arXiv OAI-PMH and e-prints, GitHub, Hugging Face |
 

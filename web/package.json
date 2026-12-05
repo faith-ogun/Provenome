@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.1.4",
     "@fontsource/figtree": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
     "@relate/relate-wasm": "1.5.0",
