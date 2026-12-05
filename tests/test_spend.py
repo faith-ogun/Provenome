@@ -92,3 +92,14 @@ def test_one_answer_stops_at_its_own_cap(monkeypatch):
     monkeypatch.setattr(ask_module, "ANSWER_CAP_EUR", 0.001)
     r = ask_module._answer_gemini("How many nodes?", session(), "")
     assert "Stopped to keep the cost down" in r["error"] and len(chat.sent) == 1
+
+
+def test_an_equal_budget_stops_the_queries(monkeypatch):
+    """With max_tools=1 the model runs one query, is told the budget is spent, and must answer from what it has."""
+    call = SimpleNamespace(name="run_cypher", args={"query": "MATCH (n) RETURN count(n) AS n"})
+    asks_again = SimpleNamespace(function_calls=[call], text=None, usage_metadata=usage(1200, 0, 10, 0))
+    chat = FakeChat([replies()[0], asks_again, SimpleNamespace(function_calls=None, text="Seven.", usage_metadata=usage(1300, 0, 5, 0))])
+    fake_client(monkeypatch, chat)
+    s = session()
+    r = ask_module._answer_gemini("How many nodes?", s, "", max_tools=1)
+    assert r["answer"] == "Seven." and len(s.queries) == 1 and len(chat.sent) == 3

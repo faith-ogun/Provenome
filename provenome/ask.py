@@ -192,7 +192,8 @@ def _explain(e: Exception, route: str) -> str:
     return f"No model is set up. Set ANTHROPIC_API_KEY (Claude), GEMINI_API_KEY (Gemini) or PROVENOME_GCP_PROJECT (Gemini on Google Cloud). ({type(e).__name__}: {e})"
 
 
-def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None, meter: Meter | None = None) -> dict:
+def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None, meter: Meter | None = None,
+                   max_tools: int | None = None) -> dict:
     """Gemini on Vertex AI. With a session it may call the read-only tools. The tool loop runs here, so every model call
     is counted (spend.py) and the answer stops at its own cost cap, or at the run's when a meter is passed in."""
     import httpx
@@ -274,11 +275,19 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
                 search.queries.clear()
             chat = c.chats.create(model=model, config=cfg)
             r = send(chat, question)
-            calls = 1
+            calls, used = 1, 0
             while tools and r.function_calls and calls < MAX_MODEL_CALLS:
-                r = send(chat, [types.Part.from_function_response(name=fc.name, response={"result": call(fc)})
-                                for fc in r.function_calls])
+                parts = []
+                for fc in r.function_calls:  # max_tools: the evaluation's equal budget of queries for every arm
+                    if max_tools is not None and used >= max_tools:
+                        out = "Not run: the budget of queries is used up. Answer from what the earlier queries returned."
+                    else:
+                        out, used = call(fc), used + 1
+                    parts.append(types.Part.from_function_response(name=fc.name, response={"result": out}))
+                r = send(chat, parts)
                 calls += 1
+                if max_tools is not None and used >= max_tools:
+                    break
             if tools and (r.function_calls or not (r.text or "").strip()):
                 # It used every model call without writing an answer: one last turn, tools off, from what it found.
                 last = cfg.model_copy(update={"tool_config": types.ToolConfig(
@@ -316,12 +325,13 @@ def _usage(spent: Meter, last) -> dict:
     return {**spent.summary(), "context": g("prompt_token_count") + (g("response_token_count") or g("candidates_token_count"))}
 
 
-def answer_by_search(question: str, search, system_extra: str = "", meter: Meter | None = None) -> dict:
+def answer_by_search(question: str, search, system_extra: str = "", meter: Meter | None = None,
+                     max_tools: int | None = None) -> dict:
     """The plain-search comparison: the same facts as text documents (provenome.flat), with keyword search only."""
     if provider() != "gemini":
         return {"error": "The plain-search comparison runs on Gemini (set GEMINI_API_KEY or PROVENOME_GCP_PROJECT).", "queries": []}
     try:
-        return _answer_gemini(question, None, system_extra, search=search, meter=meter)
+        return _answer_gemini(question, None, system_extra, search=search, meter=meter, max_tools=max_tools)
     except OverBudget:
         raise
     except Exception as e:
@@ -329,7 +339,7 @@ def answer_by_search(question: str, search, system_extra: str = "", meter: Meter
 
 
 def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "",
-           session: "_Session | None" = None, meter: Meter | None = None) -> dict:
+           session: "_Session | None" = None, meter: Meter | None = None, max_tools: int | None = None) -> dict:
     """The model's answer. With a store path it may query the store; without one it answers from what it already knows.
 
     Returns {"answer", "queries", "model", "route"} or {"error", ...}.
@@ -339,7 +349,7 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
         system_extra = f"\nThis paper's arXiv id is {path.stem.replace('_', '/')}." + system_extra
     if provider() == "gemini":
         try:
-            return _answer_gemini(question, s, system_extra, meter=meter)
+            return _answer_gemini(question, s, system_extra, meter=meter, max_tools=max_tools)
         except OverBudget:
             raise
         except Exception as e:  # a missing Google sign-in raises here

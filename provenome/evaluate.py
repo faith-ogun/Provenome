@@ -240,13 +240,18 @@ def grade(item: dict, text: str) -> bool:
 
 # ------------------------------------------------------------------ running
 
-def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: float = 2.0, estimate: int | None = None) -> dict:
+def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: float = 2.0, estimate: int | None = None,
+        budget: int | None = None) -> dict:
     """Ask every question three ways, three at a time. Progress is saved after each question, so a run
     that stops (a network error, a closed laptop, the cost cap) resumes where it left off.
 
     Every model call is counted and priced (spend.py); no new call starts once the run has spent max_eur. With
     estimate=N it answers only the first N questions (kept for the full run, so nothing is paid twice), prints what
-    they cost, and projects the cost of the whole set."""
+    they cost, and projects the cost of the whole set.
+
+    With budget=N, the two tool arms (plain search and the store) each get the same N queries per answer, then must
+    answer from what those returned; the model alone is not asked again. Results go to their own files
+    (evals/results/budget<N>-*.json and evals/EQUAL_BUDGET.md), so the main results stay as they are."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     from .ask import answer, answer_by_search, load_env, route_name
@@ -273,13 +278,14 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
     print(f"Cost cap for this run: EUR {max_eur:.2f}. Every model call is counted; no new one starts past the cap.", flush=True)
     out = EVALS / "results"
     out.mkdir(parents=True, exist_ok=True)
-    partial = out / "partial.json"
+    partial = out / (f"partial-budget{budget}.json" if budget else "partial.json")
+    conds_run = ("with_store", "search") if budget else ("alone", "with_store", "search")
     done: dict[str, dict] = {}
     if partial.exists():
         saved = json.loads(partial.read_text())
         if saved.get("route") == route:
             done = {r["id"]: r for r in saved["results"]}
-    lost = lambda r: any(r.get(c, {}).get("error") or c not in r for c in ("alone", "with_store", "search"))
+    lost = lambda r: any(r.get(c, {}).get("error") or c not in r for c in conds_run)
     stale = lambda q: done[q["id"]].get("question") != q["question"] or done[q["id"]].get("expected") != q["answer"]
     todo = [q for q in qs if q["id"] not in done or lost(done[q["id"]]) or stale(q)]
     print(f"{len(done)} answered already, {len(todo)} to go, through {route}", flush=True)
@@ -289,6 +295,8 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
     def one(q: dict) -> dict:
         row = dict(done.get(q["id"], {}), id=q["id"], question=q["question"], expected=q["answer"])
         for cond, path in (("alone", None), ("with_store", STORE / f"{q['paper']}.rl"), ("search", None)):
+            if cond not in conds_run:
+                continue
             if cond in row and not row[cond].get("error") and not stale(q):
                 continue  # resumed: this condition was answered already
             if meter.over:
@@ -299,9 +307,10 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
                 if cond == "search":
                     from .flat import Search, documents
                     r = answer_by_search(q["question"] + FINAL, Search(documents(STORE / f"{q['paper']}.rl", STORE / "library.rl")),
-                                         system_extra=FINAL, meter=meter)
+                                         system_extra=FINAL, meter=meter, max_tools=budget)
                 else:
-                    r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL, meter=meter)
+                    r = answer(q["question"] + FINAL, path, locks[q["paper"]] if path else None, system_extra=FINAL,
+                               meter=meter, max_tools=budget)
             except OverBudget:
                 row.pop(cond, None)
                 continue
@@ -320,7 +329,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
             with save_lock:
                 done[row["id"]] = row
                 partial.write_text(json.dumps({"route": route, "results": list(done.values())}, indent=2))
-            mark = lambda c: "not run" if c not in row else "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
+            mark = lambda c: "-" if c not in conds_run else "not run" if c not in row else "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
             print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, plain search {mark('search')}, "
                   f"with the store {mark('with_store')}; EUR {meter.eur:.2f} spent", flush=True)
 
@@ -337,17 +346,48 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
         return {"estimate": True, "cost": cost, "per_question_eur": per, "projected_eur": per * everything}
 
     results = [done[q["id"]] for q in qs if q["id"] in done]
-    errors = sum(1 for r in results for c in ("alone", "with_store", "search") if r.get(c, {}).get("error") or c not in r)
-    score = {c: sum(r.get(c, {}).get("correct", False) for r in results) for c in ("alone", "with_store", "search")}
+    errors = sum(1 for r in results for c in conds_run if r.get(c, {}).get("error") or c not in r)
+    score = {c: sum(r.get(c, {}).get("correct", False) for r in results) for c in conds_run}
     public = re.sub(r" \([^)]*\)$", "", route)  # the saved report leaves out the Google Cloud project id
     report = {"when": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "route": public, "n": len(results),
-              "score": score, "errors": errors, "cost": cost, "results": results}
+              "score": score, "errors": errors, "cost": cost, "budget": budget, "results": results}
     stamp = report["when"].replace(":", "").replace("-", "")
-    (out / f"{stamp}.json").write_text(json.dumps(report, indent=2))
-    (EVALS / "RESULTS.md").write_text(_markdown(report))
+    if budget:
+        (out / f"budget{budget}-{stamp}.json").write_text(json.dumps(report, indent=2))
+        (EVALS / "EQUAL_BUDGET.md").write_text(_budget_markdown())
+    else:
+        (out / f"{stamp}.json").write_text(json.dumps(report, indent=2))
+        (EVALS / "RESULTS.md").write_text(_markdown(report))
     if not errors:
         partial.unlink(missing_ok=True)
     return report
+
+
+def _budget_markdown() -> str:
+    """The equal-budget runs side by side: for each budget, the latest run's score for plain search and the store."""
+    runs = {}
+    for f in sorted((EVALS / "results").glob("budget*-*.json")):
+        r = json.loads(f.read_text())
+        runs[r["budget"]] = r  # the latest run per budget wins (files sort by time)
+    lines = ["# The same budget of queries for both arms", "",
+             "Each tool arm gets the same number of queries per answer, then must answer from what they returned. "
+             "Plain search reads the same facts as short text documents behind a keyword search; the store answers with "
+             "read-only Cypher on the paper's Relate store and the library store. Same 36 questions, same model, graded "
+             "by code (`python -m provenome.evaluate run --budget N`). With no budget both arms answer all 36 "
+             "([RESULTS.md](./RESULTS.md)).", "",
+             "| Queries per answer | Plain search | The Provenome store | Held out: plain search | Held out: the store | Cost |",
+             "|---|---|---|---|---|---|"]
+    for b in sorted(runs):
+        r = runs[b]
+        res = r["results"]
+        held = [x for x in res if not x["id"].startswith("2306.15794:")]
+        c = lambda rows, k: sum(1 for x in rows if x.get(k, {}).get("correct"))
+        lines.append(f"| {b} | {c(res, 'search')} of {len(res)} | {c(res, 'with_store')} of {len(res)} | "
+                     f"{c(held, 'search')} of {len(held)} | {c(held, 'with_store')} of {len(held)} | "
+                     f"EUR {r.get('cost', {}).get('eur', 0):.2f} |")
+    lines += ["", f"Model: {next(iter(runs.values()))['route'] if runs else 'none yet'}. Every model call was counted and "
+              "priced (`provenome/spend.py`).", ""]
+    return "\n".join(lines)
 
 
 def _tokens(a: dict) -> int:
@@ -446,6 +486,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--max-eur", type=float, default=2.0,
                    help="stop starting model calls once the run has spent this many euros (default 2; a full run "
                         "costs more: measure it with --estimate first)")
+    r.add_argument("--budget", type=int, metavar="N",
+                   help="give plain search and the store the same N queries per answer (results in evals/EQUAL_BUDGET.md)")
     r.add_argument("--estimate", type=int, metavar="N",
                    help="answer only the first N questions, print what they cost and the projected cost of all")
     a = ap.parse_args(argv)
@@ -460,10 +502,10 @@ def main(argv: list[str] | None = None) -> int:
             kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
         return 0
-    rep = run(a.limit, a.papers, a.workers, a.max_eur, a.estimate)
+    rep = run(a.limit, a.papers, a.workers, a.max_eur, a.estimate, a.budget)
     if rep.get("estimate"):
         return 0
-    print(f"\nAlone: {rep['score']['alone']} of {rep['n']}. Plain search: {rep['score'].get('search', 0)} of {rep['n']}. "
+    print(f"\nAlone: {rep['score'].get('alone', '-')} of {rep['n']}. Plain search: {rep['score'].get('search', 0)} of {rep['n']}. "
           f"With the store: {rep['score']['with_store']} of {rep['n']}.")
     return 0
 
