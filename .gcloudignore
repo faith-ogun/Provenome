@@ -40,3 +40,4 @@ mockups
 store/answers/*.local.json
 .firebase/
 /submission/
+census/.tmp-*

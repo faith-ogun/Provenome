@@ -61,3 +61,4 @@ store/answers/*.local.json
 submission/**/*.mov
 submission/**/*.mp4
 submission/overlay-src/node_modules/
+census/.tmp-*
