@@ -4,14 +4,14 @@ Claude answers by running Cypher on the paper's Relate store through two read-on
 the store's schema and a query, and every query it runs is returned with the answer. The
 store is opened read-only, so the agent cannot change it.
 
-Which model, chosen automatically (or set PROVENOME_PROVIDER to "gemini" or "claude"):
-- Gemini on Google Cloud (Vertex AI) when PROVENOME_GCP_PROJECT is set (in the environment or in
-  .env at the repository root). It uses the Google sign-in already on the machine
-  (`gcloud auth application-default login`), so no API key is needed. PROVENOME_GEMINI_MODEL
-  picks the model (default gemini-4-neon).
-- Claude through the Anthropic API when ANTHROPIC_API_KEY is set (or on Vertex AI with
-  PROVENOME_PROVIDER=claude, once Claude is enabled in Model Garden).
-Everything else in Provenome works with neither.
+Which model, chosen automatically (or set PROVENOME_PROVIDER to "gemini" or "claude"), from the environment or from
+.env at the repository root (copy .env.example). Judges bring their own key (hackathon rules, section 4):
+- Claude Opus 5.5 (claude-opus-5-5) through the Anthropic API when ANTHROPIC_API_KEY is set.
+- Gemini (gemini-4-neon) through the Gemini API when GEMINI_API_KEY (or GOOGLE_API_KEY) is set: a key from
+  Google AI Studio.
+- Gemini on your own Google Cloud project (Vertex AI) when PROVENOME_GCP_PROJECT is set, using the Google sign-in
+  already on the machine (`gcloud auth application-default login`). The hosted copy runs this way.
+PROVENOME_GEMINI_MODEL picks another Gemini model. Everything else in Provenome works with no model at all.
 """
 
 from __future__ import annotations
@@ -104,16 +104,22 @@ def provider() -> str | None:
         return chosen
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         return "claude"
-    if os.environ.get("PROVENOME_GCP_PROJECT"):
+    if gemini_key() or os.environ.get("PROVENOME_GCP_PROJECT"):
         return "gemini"
     return None
+
+
+def gemini_key() -> str | None:
+    """A Gemini API key (Google AI Studio), which takes precedence over a Google Cloud project."""
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or None
 
 
 def route_name() -> str:
     p = provider()
     project = os.environ.get("PROVENOME_GCP_PROJECT")
     if p == "gemini":
-        return f"{os.environ.get('PROVENOME_GEMINI_MODEL', GEMINI_MODEL)} on Google Cloud ({project})"
+        model = os.environ.get('PROVENOME_GEMINI_MODEL', GEMINI_MODEL)
+        return f"{model} through the Gemini API (your key)" if gemini_key() else f"{model} on Google Cloud ({project})"
     if p == "claude":
         return f"{MODEL} on " + (f"Google Cloud ({project})" if project and not os.environ.get("ANTHROPIC_API_KEY") else "the Anthropic API")
     return "no model"
@@ -183,7 +189,7 @@ def _explain(e: Exception, route: str) -> str:
         return f"Could not reach {route}."
     if isinstance(e, anthropic.APIStatusError):
         return f"{route} returned {e.status_code}: {e.message}"
-    return f"No model is set up. Set PROVENOME_GCP_PROJECT (Gemini on Google Cloud) or ANTHROPIC_API_KEY (Claude). ({type(e).__name__}: {e})"
+    return f"No model is set up. Set ANTHROPIC_API_KEY (Claude), GEMINI_API_KEY (Gemini) or PROVENOME_GCP_PROJECT (Gemini on Google Cloud). ({type(e).__name__}: {e})"
 
 
 def _answer_gemini(question: str, s: "_Session | None", system_extra: str, search=None, meter: Meter | None = None) -> dict:
@@ -193,11 +199,14 @@ def _answer_gemini(question: str, s: "_Session | None", system_extra: str, searc
     from google import genai
     from google.genai import errors, types
 
-    project = os.environ["PROVENOME_GCP_PROJECT"]
     model = os.environ.get("PROVENOME_GEMINI_MODEL", GEMINI_MODEL)
     route = route_name()
-    c = genai.Client(vertexai=True, project=project, location=os.environ.get("PROVENOME_GCP_REGION", "global"),
-                     http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))  # a hung request fails and is retried
+    http = types.HttpOptions(timeout=GEMINI_TIMEOUT_MS)  # a hung request fails and is retried
+    if gemini_key():  # the Gemini API with a key, as a judge would run it
+        c = genai.Client(api_key=gemini_key(), http_options=http)
+    else:  # Vertex AI on a Google Cloud project, signed in with gcloud
+        c = genai.Client(vertexai=True, project=os.environ["PROVENOME_GCP_PROJECT"],
+                         location=os.environ.get("PROVENOME_GCP_REGION", "global"), http_options=http)
     tools: dict = {}
     if search is not None:
         def search_text(query: str, limit: int = 10) -> str:
@@ -310,13 +319,13 @@ def _usage(spent: Meter, last) -> dict:
 def answer_by_search(question: str, search, system_extra: str = "", meter: Meter | None = None) -> dict:
     """The plain-search comparison: the same facts as text documents (provenome.flat), with keyword search only."""
     if provider() != "gemini":
-        return {"error": "The plain-search comparison runs on Gemini (set PROVENOME_GCP_PROJECT).", "queries": []}
+        return {"error": "The plain-search comparison runs on Gemini (set GEMINI_API_KEY or PROVENOME_GCP_PROJECT).", "queries": []}
     try:
         return _answer_gemini(question, None, system_extra, search=search, meter=meter)
     except OverBudget:
         raise
     except Exception as e:
-        return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": search.queries}
+        return {"error": f"Could not reach Gemini ({route_name()}): {type(e).__name__}: {e}", "queries": search.queries}
 
 
 def answer(question: str, path: Path | None = None, lock: threading.Lock | None = None, system_extra: str = "",
@@ -334,7 +343,7 @@ def answer(question: str, path: Path | None = None, lock: threading.Lock | None 
         except OverBudget:
             raise
         except Exception as e:  # a missing Google sign-in raises here
-            return {"error": f"Could not reach Gemini on Google Cloud: {type(e).__name__}: {e}", "queries": s.queries if s else []}
+            return {"error": f"Could not reach Gemini ({route_name()}): {type(e).__name__}: {e}", "queries": s.queries if s else []}
     try:
         c, extra, route = client()
     except Exception as e:  # a missing Google sign-in raises here

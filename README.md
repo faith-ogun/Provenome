@@ -31,9 +31,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.5.0-one_file_per_paper-018BFF" alt="Relate 1.5.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-84_passing-2ea043" alt="84 tests passing">
+  <img src="https://img.shields.io/badge/tests-88_passing-2ea043" alt="88 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
-  <img src="https://img.shields.io/badge/API_keys-none_needed-5D6B7A" alt="No API keys needed">
+  <img src="https://img.shields.io/badge/API_key-only_for_Ask-5D6B7A" alt="An API key is needed only for Ask">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
 </p>
 
@@ -42,6 +42,16 @@
 </p>
 
 ---
+
+## For judges
+
+| Criterion | Where to look |
+|---|---|
+| Relate and connected context (30) | [How it uses Relate](#how-it-uses-relate): one single-file store per paper in [`store/`](./store/), a library store linking the same result across papers, the census library ([`census/library.rl`](./census/library.rl), 93 papers) and a ledger store of every answer. Every panel on the site shows the Cypher it ran; Explore runs your own, on the server or in the browser tab through Relate's WebAssembly build. |
+| Functionality and completeness (25) | `./run.sh`, then Add a paper with any arXiv id (LoRA reads in about 10 seconds). 88 tests run on Linux and macOS with Python 3.11 to 3.13 on every push. Or open [provenome.web.app](https://provenome.web.app) with nothing installed. |
+| Usefulness (20) | [Use case](#use-case) and [What it found in 93 papers](#what-it-found-in-93-papers): for reviewers, for anyone choosing a model by its benchmark table, and for authors before they post a new version (`provenome check`). |
+| Documentation and reproducibility (15) | [Setup and run](#setup-and-run). The 36 evaluation questions keep the Cypher behind each answer ([`evals/questions.json`](./evals/questions.json)); `python -m provenome.evaluate run` repeats the evaluation with your own key. |
+| Creativity (10) | Every number of a published paper across its arXiv versions, the drafts its LaTeX hides, and the same result across papers; agents' answers kept with the numbers they read. |
 
 ## Use case
 
@@ -87,7 +97,7 @@ Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 D
 |---|---|
 | Site (`web/`) | Library, Add a paper, Across papers (the same result in every paper that reports it), Census (what Provenome found across 93 papers, `census/RESULTS.md`), Ledger (every Ask answer and the numbers it read), and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask, Explore. Shows the Cypher behind every panel; Explore draws the store’s schema and runs your own Cypher on it, on the server (read-only) or in the tab (Relate’s WebAssembly build in a web worker). |
 | API (`provenome/api.py`) | Opens a paper’s store read-only for each request, runs Cypher, returns the answer with its queries. Runs ingestion jobs in the background. |
-| Agent (`provenome/ask.py`) | Optional. A language model with read-only Cypher on the paper’s store and the library store: Gemini 4 Neon on Google Cloud, or Claude Opus 5.5 with an Anthropic key. Every answer goes into the ledger store with its queries and the numbers they read. |
+| Agent (`provenome/ask.py`) | Optional. A language model with read-only Cypher on the paper’s store and the library store: Claude Opus 5.5 or Gemini 4 Neon, with your own key. Every answer goes into the ledger store with its queries and the numbers they read. |
 | Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. The same graph loads into Relate’s WebAssembly build in the browser. |
 | Pipeline (`provenome/`) | Reads arXiv, the LaTeX source, git, GitHub and Hugging Face; matches numbers across versions; runs the checks; writes the store. |
 
@@ -98,6 +108,9 @@ Read it from the bottom. The pipeline is ordinary code: it fetches, parses, matc
 ## Setup and run
 
 ```bash
+# only for Ask: copy the example settings and fill in one key (see below)
+cp .env.example .env
+
 # set up and serve the site and API on http://localhost:8000; needs Python 3.11 or newer and no Node
 # (CI runs this on Linux and macOS with Python 3.11, 3.12 and 3.13 on every push)
 ./run.sh
@@ -120,7 +133,15 @@ claude mcp add provenome -- "$PWD/mcp.sh"
 
 The MCP server (`provenome/mcp_server.py`) offers ten read-only tools that call the same functions as the site: `list_papers`, `paper_overview`, `find_numbers`, `number_history`, `paper_checks`, `search_library`, `shared_results`, `census_summary`, `get_schema` and `read_cypher`. Every answer carries the Cypher it ran. For Claude Desktop, add `"provenome": {"command": "/path/to/Provenome/mcp.sh"}` under `mcpServers` in its configuration file.
 
-No account, key or server is needed: the committed stores open offline, and adding a paper only needs the network. Ask is the one optional part. It uses Gemini on Google Cloud (set `PROVENOME_GCP_PROJECT`, signed in with `gcloud auth application-default login`) or Claude through the Anthropic API (set `ANTHROPIC_API_KEY`).
+No account, key or server is needed for anything except Ask: the committed stores open offline, and adding a paper only needs the network. **Ask runs on your own key.** Put one line in `.env` (copied from [`.env.example`](./.env.example)), then run `./run.sh` again:
+
+| Provider | Model | Where the key goes |
+|---|---|---|
+| Anthropic | Claude Opus 5.5 (`claude-opus-5-5`) | `ANTHROPIC_API_KEY=`, a key from console.anthropic.com |
+| Google, Gemini API | Gemini 4 Neon (`gemini-4-neon`) | `GEMINI_API_KEY=`, a key from aistudio.google.com/apikey |
+| Google Cloud, Vertex AI | Gemini 4 Neon (`gemini-4-neon`) | `PROVENOME_GCP_PROJECT=`, your project, signed in with `gcloud auth application-default login` |
+
+Every model call is counted from the provider's own usage figures, and each answer stops at a cost cap (`provenome/spend.py`). Without a key, Ask shows the answers saved in [`store/answers/`](./store/answers/), each with the Cypher it ran, and [provenome.web.app](https://provenome.web.app) answers live, up to 40 questions or EUR 2 a day.
 
 ## Where the data lives
 

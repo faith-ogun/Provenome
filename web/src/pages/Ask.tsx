@@ -79,7 +79,7 @@ export function AskPage() {
         <section className="card card-pad answer-card">
           <div className="section-title"><h2><KeyRound size={20} style={{ verticalAlign: -3 }} /> The model could not answer</h2></div>
           <p>{a.error}</p>
-          <p className="muted">Everything else in Provenome works without a model. To ask in your own words, set <code>PROVENOME_GCP_PROJECT</code> (Gemini on Google Cloud) or <code>ANTHROPIC_API_KEY</code> (Claude) before running <code>./run.sh</code>.</p>
+          <p className="muted">Everything else in Provenome works without a model. To ask in your own words, put your own key in <code>.env</code> (copy <code>.env.example</code>): <code>ANTHROPIC_API_KEY</code> for Claude or <code>GEMINI_API_KEY</code> for Gemini, then run <code>./run.sh</code> again.</p>
         </section>
       )}
       {a?.answer && (
