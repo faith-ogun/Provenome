@@ -130,7 +130,9 @@ export function ExplorePage({ store }: { store?: string }) {
         <span className="eyebrow">Explore</span>
         <h1>{store === 'ledger' ? ledgerHeading(data.labels) : <>{n(data.nodes)} nodes and {n(data.relationships)} relationships in one file</>}</h1>
         <p>
-          {store === 'library'
+          {store === 'census'
+            ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the census’s library store: every table of the 93 papers in the census, and the same result linked wherever two of them report it. The 93 paper stores behind it are rebuilt with <code className="path">census/run.py</code>.</>
+            : store === 'library'
             ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the library’s Relate store, rebuilt from every paper’s store when the server starts and when a paper is added. It links the same result across papers.</>
             : store === 'ledger'
             ? <><code className="path">{data.file}</code> ({size(data.bytes)}) is the ledger: every answer Ask has given, each query it ran, and the numbers those queries read, with their values in every version. It is rebuilt from <code className="path">store/answers/</code> when the server starts and after every answer, so when a paper posts a version that changes a number, the answers that relied on it can be found.</>

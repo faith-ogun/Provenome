@@ -25,6 +25,7 @@ export function App() {
         <Route path="/pdf/:id" element={<AbsPage />} />
         <Route path="/across/explore" element={<ExplorePage store="library" />} />
         <Route path="/ledger" element={<ExplorePage store="ledger" />} />
+        <Route path="/census/explore" element={<ExplorePage store="census" />} />
         <Route path="/papers/:arxiv" element={<OverviewPage />} />
         <Route path="/papers/:arxiv/numbers" element={<NumbersPage />} />
         <Route path="/papers/:arxiv/numbers/:slug" element={<NumbersPage />} />

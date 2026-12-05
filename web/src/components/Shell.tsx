@@ -88,6 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {pathname.startsWith('/across') && <><ChevronRight size={16} /><Link to="/across">Across papers</Link></>}
             {pathname === '/across/explore' && <><ChevronRight size={16} /><b>Explore</b></>}
             {pathname === '/census' && <><ChevronRight size={16} /><b>Census</b></>}
+            {pathname === '/census/explore' && <><ChevronRight size={16} /><Link to="/census">Census</Link><ChevronRight size={16} /><b>Explore</b></>}
             {pathname === '/ledger' && <><ChevronRight size={16} /><b>Ledger</b></>}
           </div>
           {arxiv && versions.length > 1 && (

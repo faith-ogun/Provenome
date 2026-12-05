@@ -67,8 +67,11 @@ def _lock(path: Path) -> threading.Lock:
         return _locks.setdefault(str(path), threading.Lock())
 
 
+CENSUS_LIBRARY = ROOT / "census" / "library.rl"  # the 93-paper census's library store, committed (5 Dec 2026)
+
+
 def _path(arxiv: str) -> Path:
-    p = STORE / f"{arxiv.replace('/', '_')}.rl"
+    p = CENSUS_LIBRARY if arxiv == "census" else STORE / f"{arxiv.replace('/', '_')}.rl"
     if not p.exists():
         raise HTTPException(404, f"No store for {arxiv}. Add the paper first.")
     return p

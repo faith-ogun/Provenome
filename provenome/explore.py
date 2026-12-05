@@ -189,7 +189,7 @@ def _questions() -> list[dict]:
 
 
 def examples(arxiv: str) -> list[dict]:
-    chosen = {"library": LIBRARY_EXAMPLES, "ledger": LEDGER_EXAMPLES}.get(arxiv, EXAMPLES)
+    chosen = {"library": LIBRARY_EXAMPLES, "census": LIBRARY_EXAMPLES, "ledger": LEDGER_EXAMPLES}.get(arxiv, EXAMPLES)
     out = [dict(e, source="example") for e in chosen]
     for q in _questions():
         if q.get("store", q.get("paper")) == arxiv:

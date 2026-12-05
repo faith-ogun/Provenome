@@ -184,3 +184,11 @@ def test_ask_job_is_followed_in_steps(client: TestClient, monkeypatch):
     done = client.get(f"/api/asks/{job['id']}?since={job['v']}&wait=10").json()
     assert done["status"] == "done" and done["result"]["model"] == "test" and done["v"] > job["v"]
     assert client.get("/api/asks/nope").status_code == 404
+
+
+def test_census_library_opens_like_a_store(client: TestClient):
+    """The 93-paper census's library store (census/library.rl, committed) opens in Explore as 'census'."""
+    s = client.get("/api/papers/census/schema").json()
+    assert s["nodes"] > 3000 and "Result" in {x["label"] for x in s["labels"]}
+    q = client.post("/api/papers/census/query", json={"cypher": "MATCH (p:Paper) RETURN count(p) AS n"}).json()
+    assert q["rows"] == [{"n": 93}]

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightLeft, EyeOff, GitCompareArrows, Crown, ScanSearch, Braces, Plus, ArrowRight, ExternalLink, ChevronDown, Dna, Presentation, OctagonX,
+  Waypoints,
 } from 'lucide-react';
 import { useApi } from '../api';
 import { Tile } from '../components/kinds';
@@ -79,7 +80,10 @@ export function CensusPage() {
         <section className="card card-pad stack">
           <div className="section-title">
             <h2>The same result across papers</h2>
-            <Link to="/across" className="btn"><GitCompareArrows />Across papers</Link>
+            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link to="/census/explore" className="btn"><Waypoints />Explore the census graph</Link>
+              <Link to="/across" className="btn"><GitCompareArrows />Across papers</Link>
+            </span>
           </div>
           <p className="muted">When a paper reports a method another paper here introduced, its value is compared with every version of that paper.</p>
           <div className="grid-scroll">

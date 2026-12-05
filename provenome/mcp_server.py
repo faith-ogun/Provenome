@@ -27,7 +27,7 @@ server = MCPServer(
         "each arXiv version, drafts commented out in the LaTeX source, the code's commits and issues between versions, "
         "Hugging Face checkpoints, automatic checks on the paper's own arithmetic, and the same result reported by other "
         "papers. Start with list_papers, find a number with find_numbers, then open its history with number_history. "
-        "read_cypher runs your own read-only Cypher on a paper's store (its arXiv id), on 'library', or on 'ledger' (every "
+        "read_cypher runs your own read-only Cypher on a paper's store (its arXiv id), on 'library', on 'census' (the 93-paper census's library), or on 'ledger' (every "
         "answer Ask has given, with its queries and the numbers they read). Quote the Cypher "
         "each answer carries when you report a finding."
     ),
@@ -120,13 +120,13 @@ def census_summary() -> dict:
 @server.tool(annotations=READ)
 def get_schema(store: str) -> dict:
     """A store's labels with counts and properties, the relationships between them with counts, and example queries.
-    `store` is a paper's arXiv id, 'library' or 'ledger'."""
+    `store` is a paper's arXiv id, 'library', 'census' or 'ledger'."""
     return _call(api.schema, store)
 
 
 @server.tool(annotations=READ)
 def read_cypher(store: str, query: str) -> dict:
-    """Run one read-only Cypher query on a store (a paper's arXiv id, 'library' or 'ledger') and return up to 500 rows.
+    """Run one read-only Cypher query on a store (a paper's arXiv id, 'library', 'census' or 'ledger') and return up to 500 rows.
     Relate refuses writes on the read-only connection, and a query is stopped after 20 seconds."""
     return _call(api.run_query, store, api.Query(cypher=query))
 
