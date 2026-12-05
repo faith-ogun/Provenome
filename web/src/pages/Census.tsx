@@ -47,19 +47,19 @@ export function CensusPage() {
     <>
       <div className="page-head">
         <span className="eyebrow">Census · {data.all.papers} papers</span>
-        <h1>{a.comparable_with_changes} of {a.comparable} papers changed their numbers between arXiv versions</h1>
+        <h1>{a.comparable_with_changes} of {a.comparable} papers updated their numbers between arXiv versions</h1>
         <p>
           Provenome read every ICLR 2024 oral paper with an arXiv copy and {data.by_group.dna.papers} DNA language models, the benchmarks that
           compare them and the architectures they build on: {n(a.numbers)} numbers in {minutes} minutes, with no paper failing.
-          For none of the {a.comparable_with_changes} does arXiv’s comment line mention a correction.
+          Updates are often for good reasons; arXiv’s comment line describes none of these, so a reader has to compare versions to find them.
         </p>
       </div>
 
       <section className="stats">
-        <Stat icon={ArrowRightLeft} color="moved" value={n(a.changed)} label={`printed numbers changed between versions, in ${a.comparable_with_changes} papers`} />
+        <Stat icon={ArrowRightLeft} color="moved" value={n(a.changed)} label={`printed numbers updated between versions, in ${a.comparable_with_changes} papers`} />
         <Stat icon={EyeOff} color="k-scoring" value={n(a.differing_drafts)} label={`numbers in ${a.papers_with_differing_drafts} papers’ LaTeX drafts disagree with what was printed`} />
         <Stat icon={GitCompareArrows} color="orange" value={n(data.library.results)} label="results reported in two or more of the papers" />
-        {hyena && <Stat icon={Crown} color="k-claim" value={`${hyena.latest} of ${hyena.reports}`} label={`values ${hyena.papers} other papers report for HyenaDNA match what HyenaDNA printed`} />}
+        {hyena && <Stat icon={Crown} color="k-claim" value={`${hyena.latest} of ${hyena.reports}`} label={`values ${hyena.papers} other papers report for HyenaDNA match its printed values; most are their own measurements`} />}
       </section>
 
       <div className="two-col">

@@ -77,6 +77,43 @@
           "context": 5849
         }
       }
+    },
+    {
+      "id": "2210.05958:commits-between",
+      "question": "How many commits were made to the code repository of DHVT (arXiv 2210.05958) (https://github.com/ArieSeirack/DHVT) between the posting of arXiv v1 and v2?",
+      "expected": 11,
+      "with_store": {
+        "correct": true,
+        "final": "11",
+        "queries": 5,
+        "seconds": 262.5,
+        "usage": {
+          "calls": 5,
+          "input": 15717,
+          "cached": 2201,
+          "output": 2526,
+          "eur": 0.0717,
+          "cap_eur": 0.5,
+          "unpriced_calls": 0,
+          "context": 5309
+        }
+      },
+      "search": {
+        "correct": true,
+        "final": "11",
+        "queries": 5,
+        "seconds": 559.3,
+        "usage": {
+          "calls": 8,
+          "input": 29359,
+          "cached": 0,
+          "output": 3837,
+          "eur": 0.1326,
+          "cap_eur": 0.5,
+          "unpriced_calls": 0,
+          "context": 9236
+        }
+      }
     }
   ]
 }

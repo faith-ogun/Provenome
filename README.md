@@ -55,11 +55,11 @@
 
 ## Use case
 
-You are reviewing a machine-learning paper, or building on its benchmark, and you need to know whether a number in its table is real. The paper has three versions on arXiv. The numbers moved between them, and nobody said why. The code is on GitHub, the checkpoint on Hugging Face, the complaints in the repository's issues, and the settings that produced the table were never published. Answering one question, "where did 91.3 come from?", means opening six sites and lining up their dates by hand.
+You are reviewing a machine-learning paper, teaching from it, or choosing a model by its benchmark table, and you need to know where a number in that table came from. ICLR 2026 alone received 19,525 submissions, nearly three times as many as two years earlier. The paper has several versions on arXiv and its numbers were updated between them, often for good reasons: a bug fixed, a longer run, a new seed. The code is on GitHub, the checkpoint on Hugging Face, the questions people asked in the repository's issues. Answering one question, "where did 91.3 come from?", means opening six sites and lining up their dates by hand.
 
 Provenome does that lining up once and keeps it. It reads the paper's own LaTeX source for every version, so it sees what the PDF hides: the cell the authors put in bold, the margin they printed beside it, and the tables they commented out. It joins each number to the commits, checkpoint revisions and issues that sit between the versions where it changed, and it tests the arithmetic that numbers made from other numbers must obey.
 
-On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds by itself that 70 printed values changed between v1 and v2 with no changelog; that the v1 abstract's claim to be best on all 8 GenomicBenchmarks datasets fails on its own Table 4.1; that the printed margin "87.6 (+3.5)" does not add up; that v2's LaTeX source keeps a commented-out draft in which the same cell reads 91.1 (+3.5); and that 38 commits landed on the code between the two versions. Each of these is a node or a relationship you can click, and query.
+On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds by itself that 70 printed values were updated between v1 and v2; that the v1 abstract's "all 8 datasets" is not borne out by its own Table 4.1; that the margin printed beside 87.6 differs from the gap to the next-best value; that v2's LaTeX source keeps a commented-out draft in which the same cell reads 91.1 (+3.5); and that 38 commits landed on the code between the two versions. Each of these is a node or a relationship you can click, and query.
 
 ## How it works, in four steps
 
@@ -76,9 +76,9 @@ On HyenaDNA (NeurIPS 2023), the paper this project was built against, it finds b
 
 Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 DNA language models, with the benchmarks and architectures they build on. The full results are in [`census/RESULTS.md`](./census/RESULTS.md) and on the site’s Census page.
 
-- **27 of the 65 papers whose tables can be compared across versions changed at least one printed number: 833 numbers in all.** For none of them does arXiv’s comment line mention a correction.
+- **27 of the 65 papers whose tables can be compared across versions updated at least one printed number: 833 numbers in all.** arXiv’s comment line describes none of these updates, so a reader has to compare versions to find them.
 - **6 papers keep a commented-out draft that disagrees with the printed value** (37 numbers), and 3 fail a check on their own arithmetic.
-- **476 results appear in two or more papers.** Twelve later papers report HyenaDNA’s results, 182 values in all, and 6 of them match what HyenaDNA printed. Before you build on a published number, Provenome shows you the numbers the rest of the field reports for it.
+- **476 results appear in two or more papers.** Twelve later papers report HyenaDNA’s results, 182 values in all, most of them measurements of their own; 6 match HyenaDNA’s printed values. Before you build on a published number, Provenome shows you the numbers the rest of the field reports for it.
 
 ## How it uses Relate
 
@@ -164,7 +164,7 @@ Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licenc
 
 Provenome started on 24 November 2026 with one paper checked by hand. Both HyenaDNA PDFs were compared cell by cell, the repository’s commits and issues were read, and one number was rebuilt on a laptop from public parts: Coding vs Intergenomic came out at 90.46 ± 0.06 over three seeds, against 87.6 printed in v1 and 91.3 in v2.
 
-A page made by hand proves nothing about the next paper, so the next day it became a pipeline for any arXiv id, with HyenaDNA as the test it must pass (`tests/test_hyenadna.py`). Reading the LaTeX source in place of the PDF changed what it could find: v2’s source keeps a commented-out draft of Table 4.1 that reads 91.1 (+3.5), exactly 87.6 + 3.5, which points to v1’s 87.6 being the baseline’s value in the wrong cell.
+A page made by hand proves nothing about the next paper, so the next day it became a pipeline for any arXiv id, with HyenaDNA as the test it must pass (`tests/test_hyenadna.py`). Reading the LaTeX source in place of the PDF changed what it could find: v2’s source keeps a commented-out draft of Table 4.1 that reads 91.1 (+3.5), exactly 87.6 + 3.5, consistent with a cell corrected between the versions.
 
 Then it was measured. On 36 questions about facts no model could know, Gemini 4 Neon answered none alone and all 36 with the store. Given the same facts as text behind a keyword search it answered them too, with twice the tool calls and 3.5 times as much text read by the time it answered ([`evals/RESULTS.md`](./evals/RESULTS.md)). The census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
 

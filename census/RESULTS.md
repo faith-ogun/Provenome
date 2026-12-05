@@ -10,7 +10,7 @@ benchmarks that compare them and the architectures they build on (`census/papers
 
 - 71 of 93 papers have two or more arXiv versions; 65 have LaTeX tables in at least two, so their numbers can be compared.
 - **27 of those 65 (42%) changed at least one printed number between versions: 833 numbers in all.** ICLR orals: 18 of 49. DNA models: 9 of 16.
-- For none of them does arXiv's comment line mention a correction (the check looks for words such as erratum, correction, fix). Some versions extend the paper; Provenome shows what changed and what happened in between, never why.
+- arXiv's comment line describes none of these updates (the check looks for words such as erratum, correction, fix). Some versions extend the paper; Provenome shows what changed and what happened in between, never why.
 - 6 papers keep a commented-out draft in their LaTeX source that disagrees with the printed value (37 numbers).
 - 3 papers fail a check on their own arithmetic: 2 claim, 2 margin.
 

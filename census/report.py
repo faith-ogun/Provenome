@@ -112,7 +112,7 @@ def markdown(out: dict) -> str:
         f"- {a['with_two_or_more_versions']} of {a['papers']} papers have two or more arXiv versions; {a['comparable']} have LaTeX tables in at least two, so their numbers can be compared.",
         f"- **{a['comparable_with_changes']} of those {a['comparable']} ({pct(a['comparable_with_changes'], a['comparable'])}) changed at least one printed number between versions: {a['changed']:,} numbers in all.**"
         f" ICLR orals: {g['iclr2024-oral']['comparable_with_changes']} of {g['iclr2024-oral']['comparable']}. DNA models: {g['dna']['comparable_with_changes']} of {g['dna']['comparable']}.",
-        f"- For none of them does arXiv's comment line mention a correction (the check looks for words such as erratum, correction, fix). Some versions extend the paper; Provenome shows what changed and what happened in between, never why.",
+        f"- arXiv's comment line describes none of these updates (the check looks for words such as erratum, correction, fix). Some versions extend the paper; Provenome shows what changed and what happened in between, never why.",
         f"- {a['papers_with_differing_drafts']} papers keep a commented-out draft in their LaTeX source that disagrees with the printed value ({a['differing_drafts']} numbers).",
         f"- {a['papers_with_failing_checks']} papers fail a check on their own arithmetic: " + ", ".join(f"{n} {k}" for k, n in sorted(a["failing_checks"].items())) + ".",
         "",
