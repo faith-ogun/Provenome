@@ -658,3 +658,24 @@ table.qgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
 .asked-row { grid-template-areas: 'paper' 'chip'; grid-template-columns: minmax(0, 1fr); }
 .asked-row .muted { grid-area: chip; }
 .more-link { padding: 4px 10px; }
+
+/* Ask: changed numbers as chips, long answers folded, the Cypher behind one line (5 Dec 2026) */
+.diffs { display: flex; flex-wrap: wrap; gap: 8px; }
+.diff { display: inline-flex; align-items: baseline; gap: 7px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 15px; white-space: nowrap; }
+.diff .lab { color: var(--muted); font-weight: 600; }
+.diff s { color: var(--faint); text-decoration-thickness: 1.5px; }
+.diff .arrow { color: var(--faint); }
+.diff b { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.diff .d { font-size: 14px; font-weight: 700; border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.diff .d.up { color: var(--ok); background: var(--ok-soft); }
+.diff .d.down { color: var(--fail); background: var(--fail-soft); }
+.answer-text .diff-head { margin: 6px 0 -2px; font-weight: 700; font-size: 16px; color: var(--ink); }
+.folded:not(.open) .folded-body { max-height: 22em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.fold-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; }
+.fold-btn svg.open { transform: rotate(180deg); }
+.queries .disclose { width: 100%; box-sizing: border-box; }
+.queries-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 17px; }
+.queries-head svg { width: 20px; height: 20px; color: var(--navy); }
+.queries-body { padding-top: 12px; }
+.saved-body .queries { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { .diff { white-space: normal; } }

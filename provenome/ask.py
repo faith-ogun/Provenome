@@ -64,6 +64,8 @@ How to answer:
   Say "the authors do not say why" unless a Note or the paper itself gives a reason.
 - Give numbers with their version ("87.6 in v1, 91.3 in v2") and table ("Table 4.1").
 - Write plain British English, no em dashes, a short paragraph or a few bullet points.
+- When more than ten numbers answer the question, give the count per table and the five largest changes, written as
+  "Row: 87.6 in v1, 91.3 in v2 (+3.7)", and say the paper's Numbers page lists the rest. Never list every number.
 
 Other papers: run_library_cypher queries the library store, which links the same result across every paper in the
 library. (:Report {{paper, slug, table, row, column, versions, values, scale}})-[:OF]->(:Result {{key, papers}});
