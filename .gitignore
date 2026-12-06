@@ -66,6 +66,7 @@ submission/video/raw4k/
 submission/video/out4k/
 submission/video/audio/
 submission/video/node_modules/
+submission/video/voice/clean/
 census/.tmp-*
 
 # resumable progress of an evaluation run (holds the Google Cloud project id)
