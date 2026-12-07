@@ -103,3 +103,9 @@ def test_an_equal_budget_stops_the_queries(monkeypatch):
     s = session()
     r = ask_module._answer_gemini("How many nodes?", s, "", max_tools=1)
     assert r["answer"] == "Seven." and len(s.queries) == 1 and len(chat.sent) == 3
+
+
+def test_hydrogen_is_priced_below_neon():
+    """Both evaluation models have a price, so a run's cap counts every call."""
+    h = PRICES["gemini-4-hydrogen"]
+    assert set(h) == {"input", "cached", "output"} and h["input"] < NEON["input"] and h["output"] < NEON["output"]

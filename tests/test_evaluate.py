@@ -52,3 +52,20 @@ def test_library_questions_answer_from_the_library_store(tmp_path):
             assert abs(float(got) - float(q["answer"])) < 0.051, (q["id"], got, q["answer"])
     finally:
         conn.close()
+
+
+def test_results_page_shows_each_models_latest_full_run():
+    """RESULTS.md lists every model's latest three-way run side by side; budget runs are left out."""
+    from provenome.evaluate import _full_runs, _markdown
+    runs = _full_runs()
+    assert runs and all(r.get("budget") is None and "search" in r["score"] for r in runs)
+    assert len({r["route"].split(" on ")[0] for r in runs}) == len(runs)
+    row = {"id": "2210.05958:changed-count", "question": "q", "expected": 33,
+           "alone": {"correct": False, "final": "unknown", "queries": 0},
+           "search": {"correct": True, "final": "33", "queries": 9},
+           "with_store": {"correct": True, "final": "33", "queries": 4}}
+    two = [{"when": "2026-12-01T00:00:00Z", "route": f"{m} on Google Cloud", "n": 1, "results": [row]}
+           for m in ("gemini-4-neon", "gemini-4-hydrogen")]
+    page = _markdown(two)
+    for m in ("gemini-4-neon", "gemini-4-hydrogen"):
+        assert f"| {m} with the Provenome store | 1 of 1 |" in page and f"## Every answer: {m}" in page

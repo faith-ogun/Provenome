@@ -1,8 +1,8 @@
 # Evaluation results
 
-Run 2026-12-01T06:47:22Z through gemini-4-neon on Google Cloud, 36 questions.
+- **gemini-4-neon**: run 2026-12-01T06:47:22Z through gemini-4-neon on Google Cloud, 36 questions.
 
-Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. The model answers each question three ways: alone; with **plain search**, the same facts as short text documents (`provenome/flat.py`: every number with its value in each version, every commit, issue, check and other papers' reports) behind a keyword search, so it can read everything but follow no relationship; and **with the Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions cover only the stores committed to the repository, so anyone can rerun them with `python -m provenome.evaluate run`. Every model call is counted and priced, and a run stops at a euro cap (EUR 2 unless `--max-eur` says otherwise); `--estimate 3` answers three questions and projects the cost of all of them first.
+Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. Each model answers each question three ways: alone; with **plain search**, the same facts as short text documents (`provenome/flat.py`: every number with its value in each version, every commit, issue, check and other papers' reports) behind a keyword search, so it can read everything but follow no relationship; and **with the Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions cover only the stores committed to the repository, so anyone can rerun them with `python -m provenome.evaluate run` (`PROVENOME_GEMINI_MODEL` picks the model). Every model call is counted and priced, and a run stops at a euro cap (EUR 2 unless `--max-eur` says otherwise); `--estimate 3` answers three questions and projects the cost of all of them first.
 
 | | All questions | Held out (not HyenaDNA) |
 |---|---|---|
@@ -12,7 +12,7 @@ Each question is about a fact a model cannot know from training: a value in one 
 
 HyenaDNA is the paper Provenome and its prompts were developed on; the held-out column leaves its questions out.
 
-## What each answer took
+## What each answer took: gemini-4-neon
 
 On the 36 questions both plain search and the store answered correctly:
 
@@ -22,6 +22,8 @@ On the 36 questions both plain search and the store answered correctly:
 | The Provenome store | 4.5 | 290,904 | 5 |
 
 Plain search reaches the same answers by reading more: by the time it answers, it has 3.5 times as much text in front of it, over all the questions (the final call's tokens; the earlier calls each answer makes are not counted). The gap is widest where a question filters or counts (14 questions about the commits made between two posting dates, or the first one after a version): one Cypher query with a date range does what keyword search does a page of hits at a time.
+
+## Every answer: gemini-4-neon
 
 | Question | Expected | Alone | Plain search | With the store |
 |---|---|---|---|---|

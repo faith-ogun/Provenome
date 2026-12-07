@@ -24,10 +24,12 @@ from datetime import datetime, timedelta, timezone
 # Global Text Input - Online Predictions", "... Text Input Caching Online" and "... Text Output - Online Predictions".
 PRICES = {
     "gemini-4-neon": {"input": 2.731e-6, "cached": 0.136e-6, "output": 13.658e-6},
+    "gemini-4-hydrogen": {"input": 1.365e-6, "cached": 0.068e-6, "output": 6.829e-6},
 }
-CATALOG_SKUS = {"gemini-4-neon": {"input": "gemini 4 neon global text input - online predictions",
-                                  "cached": "gemini 4 neon global text input caching online",
-                                  "output": "gemini 4 neon global text output - online predictions"}}
+CATALOG_SKUS = {m: {"input": f"gemini 4 {n} global text input - online predictions",
+                    "cached": f"gemini 4 {n} global text input caching online",
+                    "output": f"gemini 4 {n} global text output - online predictions"}
+                for m, n in (("gemini-4-neon", "neon"), ("gemini-4-hydrogen", "hydrogen"))}
 ANSWER_CAP_EUR = float(os.environ.get("PROVENOME_MAX_EUR_PER_ANSWER", "0.5"))
 
 

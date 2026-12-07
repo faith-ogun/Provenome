@@ -1,8 +1,11 @@
 """The evaluation: does the Relate store let a model answer questions it cannot answer alone?
 
   python -m provenome.evaluate build        write evals/questions.json from the stores (no model, no network)
-  python -m provenome.evaluate run          ask the model every question twice, alone and with the store; grade; report
+  python -m provenome.evaluate run          ask the model every question three ways (alone, plain search, the store); grade; report
   python -m provenome.evaluate run --limit 5 --papers 2306.15794
+  python -m provenome.evaluate report       rewrite evals/RESULTS.md from the saved runs (no model)
+
+PROVENOME_GEMINI_MODEL picks the model; RESULTS.md shows the latest full run of each model side by side.
 
 Every question's answer is computed by a Cypher query on the paper's store, and the query is kept
 with the question, so anyone can check the answer key. Grading is done by code (numbers within
@@ -358,7 +361,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
         (EVALS / "EQUAL_BUDGET.md").write_text(_budget_markdown())
     else:
         (out / f"{stamp}.json").write_text(json.dumps(report, indent=2))
-        (EVALS / "RESULTS.md").write_text(_markdown(report))
+        (EVALS / "RESULTS.md").write_text(_markdown(_full_runs()))
     if not errors:
         partial.unlink(missing_ok=True)
     return report
@@ -421,7 +424,7 @@ def _tokens(a: dict) -> int:
     return u["context"] if "context" in u else (u.get("input") or 0) + (u.get("output") or 0)
 
 
-def _effort(res: list[dict]) -> list[str]:
+def _effort(res: list[dict], model: str) -> list[str]:
     """What each answer took, on the questions both tool conditions got right: the number of tool calls, and the size
     of the model's context when it answered (the final call's tokens: the question, every tool call and every result it
     read, and the answer). That is how much text it had to read, not what the answer cost: an answer makes several
@@ -431,7 +434,7 @@ def _effort(res: list[dict]) -> list[str]:
     if not both:
         return []
     dated = [x for x in both if x["id"].split(":")[1] in ("commits-between", "first-commit-after")]
-    rows = ["## What each answer took", "",
+    rows = [f"## What each answer took: {model}", "",
             f"On the {len(both)} questions both plain search and the store answered correctly:", "",
             "| | Median tool calls | Context when it answered, all questions (tokens) | Median tool calls, commits by date |", "|---|---|---|---|"]
     for c, label in (("search", "Plain search"), ("with_store", "The Provenome store")):
@@ -450,60 +453,75 @@ def _effort(res: list[dict]) -> list[str]:
     return rows
 
 
-def _markdown(r: dict) -> str:
-    model = r["route"].split(" on ")[0]
-    res = r["results"]
-    ws = [x["with_store"] for x in res if not x["with_store"].get("error")]
-    has_search = any("search" in x for x in res)
+MODEL_ORDER = ["gemini-4-neon", "gemini-4-hydrogen"]
 
+
+def _full_runs() -> list[dict]:
+    """The latest saved run of each model that answered every question all three ways (alone, plain search, store)."""
+    n = len(json.loads((EVALS / "questions.json").read_text())["questions"])
+    latest: dict[str, dict] = {}
+    for f in sorted((EVALS / "results").glob("2*.json")):  # budget runs and partial files are left out
+        r = json.loads(f.read_text())
+        if r.get("budget") or r.get("n") != n or "search" not in r.get("score", {}):
+            continue
+        latest[r["route"].split(" on ")[0]] = r  # files sort by time, so the last one wins
+    order = lambda m: (MODEL_ORDER.index(m) if m in MODEL_ORDER else len(MODEL_ORDER), m)
+    return [latest[m] for m in sorted(latest, key=order)]
+
+
+def _markdown(reports: list[dict]) -> str:
     def correct(rows, cond):
         return sum(1 for x in rows if x.get(cond, {}).get("correct"))
 
-    lines = [f"# Evaluation results", "",
-             f"Run {r['when']} through {r['route']}, {r['n']} questions"
-             + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get('errors') else "") + "."
-             + (f" Measured cost: EUR {r['cost']['eur']:.2f} over {r['cost']['calls']} model calls, every call counted "
-                f"(`provenome/spend.py`)." if r.get("cost") else ""), "",
-             "Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count "
-             "between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes "
-             "from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. The model "
-             "answers each question three ways: alone; with **plain search**, the same facts as short text documents "
-             "(`provenome/flat.py`: every number with its value in each version, every commit, issue, check and other papers' "
-             "reports) behind a keyword search, so it can read everything but follow no relationship; and **with the "
-             "Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. Questions "
-             "cover only the stores committed to the repository, so anyone can rerun them with "
-             "`python -m provenome.evaluate run`. Every model call is counted and priced, and a run stops at a euro cap "
-             "(EUR 2 unless `--max-eur` says otherwise); `--estimate 3` answers three questions and projects the cost of "
-             "all of them first.", ""]
-    if ws and not has_search:
-        lines += [f"With the store, the median answer took {statistics.median(w['queries'] for w in ws):g} queries and "
-                  f"{statistics.median(w['seconds'] for w in ws):.0f} seconds.", ""]
-    held = [x for x in res if not x["id"].startswith("2306.15794:")]
-    conds = [("alone", f"{model} alone")] + ([("search", f"{model} with plain search")] if has_search else []) + \
-            [("with_store", f"{model} with the Provenome store")]
-    lines += ["| | All questions | Held out (not HyenaDNA) |", "|---|---|---|"]
-    for c, label in conds:
-        lines.append(f"| {label} | {correct(res, c)} of {len(res)} | {correct(held, c)} of {len(held)} |")
+    models = [r["route"].split(" on ")[0] for r in reports]
+    lines = ["# Evaluation results", ""]
+    for model, r in zip(models, reports):
+        lines.append(f"- **{model}**: run {r['when']} through {r['route']}, {r['n']} questions"
+                     + (f", {r['errors']} answers lost to errors (rerun to retry them)" if r.get("errors") else "") + "."
+                     + (f" Measured cost: EUR {r['cost']['eur']:.2f} over {r['cost']['calls']} model calls, every call "
+                        f"counted (`provenome/spend.py`)." if r.get("cost") else ""))
+    lines += ["",
+              "Each question is about a fact a model cannot know from training: a value in one arXiv version, a commit count "
+              "between two posting dates, a hidden LaTeX draft, another paper's value for the same result. Its answer comes "
+              "from the Cypher query kept beside it in `questions.json`, and code grades the model's `FINAL:` line. Each "
+              "model answers each question three ways: alone; with **plain search**, the same facts as short text documents "
+              "(`provenome/flat.py`: every number with its value in each version, every commit, issue, check and other "
+              "papers' reports) behind a keyword search, so it can read everything but follow no relationship; and **with "
+              "the Provenome store**, three read-only Cypher tools on the paper's Relate store and the library store. "
+              "Questions cover only the stores committed to the repository, so anyone can rerun them with "
+              "`python -m provenome.evaluate run` (`PROVENOME_GEMINI_MODEL` picks the model). Every model call is counted "
+              "and priced, and a run stops at a euro cap (EUR 2 unless `--max-eur` says otherwise); `--estimate 3` "
+              "answers three questions and projects the cost of all of them first.", "",
+              "| | All questions | Held out (not HyenaDNA) |", "|---|---|---|"]
+    for model, r in zip(models, reports):
+        res = r["results"]
+        held = [x for x in res if not x["id"].startswith("2306.15794:")]
+        for c, label in (("alone", "alone"), ("search", "with plain search"), ("with_store", "with the Provenome store")):
+            lines.append(f"| {model} {label} | {correct(res, c)} of {len(res)} | {correct(held, c)} of {len(held)} |")
     lines += ["", "HyenaDNA is the paper Provenome and its prompts were developed on; the held-out column leaves its "
               "questions out.", ""]
-    lines += _effort(res) if has_search else []
-    head = "| Question | Expected | Alone |" + (" Plain search |" if has_search else "") + " With the store |"
-    lines += [head, "|---|---|---|" + ("---|" if has_search else "") + "---|"]
-    for x in res:
-        exp = ", ".join(map(str, x["expected"])) if isinstance(x["expected"], list) else str(x["expected"])
+    for model, r in zip(models, reports):
+        res = r["results"]
+        lines += _effort(res, model)
+        lines += [f"## Every answer: {model}", "",
+                  "| Question | Expected | Alone | Plain search | With the store |", "|---|---|---|---|---|"]
+        for x in res:
+            exp = ", ".join(map(str, x["expected"])) if isinstance(x["expected"], list) else str(x["expected"])
 
-        def mark(c):
-            if c not in x:
-                return "not run"
-            return "error" if x[c].get("error") else ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
-        lines.append(f"| {x['id']} | {exp} | {mark('alone')} |" + (f" {mark('search')} |" if has_search else "") + f" {mark('with_store')} |")
-    return "\n".join(lines) + "\n"
+            def mark(c):
+                if c not in x:
+                    return "not run"
+                return "error" if x[c].get("error") else ("right" if x[c]["correct"] else "wrong") + f" ({x[c]['final'] or 'no answer'})"
+            lines.append(f"| {x['id']} | {exp} | {mark('alone')} | {mark('search')} | {mark('with_store')} |")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m provenome.evaluate")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build")
+    sub.add_parser("report", help="rewrite evals/RESULTS.md from the saved runs; calls no model")
     r = sub.add_parser("run")
     r.add_argument("--limit", type=int)
     r.add_argument("--papers", nargs="*")
@@ -526,6 +544,11 @@ def main(argv: list[str] | None = None) -> int:
         for q in qs:
             kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1
         print(f"{len(qs)} questions from {len({q['paper'] for q in qs})} papers: {kinds}")
+        return 0
+    if a.cmd == "report":
+        runs = _full_runs()
+        (EVALS / "RESULTS.md").write_text(_markdown(runs))
+        print(f"evals/RESULTS.md: {', '.join(r['route'].split(' on ')[0] for r in runs)}")
         return 0
     rep = run(a.limit, a.papers, a.workers, a.max_eur, a.estimate, a.budget)
     if rep.get("estimate"):
