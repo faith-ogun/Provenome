@@ -69,3 +69,14 @@ def test_results_page_shows_each_models_latest_full_run():
     page = _markdown(two)
     for m in ("gemini-4-neon", "gemini-4-hydrogen"):
         assert f"| {m} with the Provenome store | 1 of 1 |" in page and f"## Every answer: {m}" in page
+
+
+def test_cost_estimate_starts_with_the_costly_questions():
+    """--estimate 3 takes the largest commit count and changed-number count first, from different papers."""
+    from provenome.evaluate import _spread
+    qs = json.loads((EVALS / "questions.json").read_text())["questions"]
+    picked = _spread(qs, 3)
+    assert [q["kind"] for q in picked[:2]] == ["commits-between", "changed-count"]
+    assert len({q["paper"] for q in picked}) == 3
+    top = max((q for q in qs if q["kind"] == "commits-between"), key=lambda q: q["answer"])
+    assert picked[0]["id"] == top["id"]

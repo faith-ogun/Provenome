@@ -243,6 +243,50 @@ def grade(item: dict, text: str) -> bool:
 
 # ------------------------------------------------------------------ running
 
+COSTLY_KINDS = ("commits-between", "changed-count")  # plain search pages through every commit or number for these
+
+
+def _spread(qs: list[dict], n: int) -> list[dict]:
+    """n questions for a cost estimate, the costly ones first: the costly kinds before the rest, within a kind the one
+    with the largest count (more commits or changed numbers to page through), each from a different paper where it can
+    be. On 7 Dec 2026 the first three questions, all from one small repository, put a full run at EUR 2.93; the run
+    reached its EUR 3.50 cap with 11 questions left, so the estimate now leans high."""
+    kinds: dict[str, list[dict]] = {}
+    for q in qs:
+        kinds.setdefault(q["kind"], []).append(q)
+    size = lambda q: q["answer"] if isinstance(q["answer"], (int, float)) else 0
+    order = [k for k in COSTLY_KINDS if k in kinds] + [k for k in kinds if k not in COSTLY_KINDS]
+    out: list[dict] = []
+    papers: set[str] = set()
+    while len(out) < min(n, len(qs)):
+        for k in order:
+            left = sorted((q for q in kinds[k] if q not in out), key=size, reverse=True)
+            if left and len(out) < n:
+                pick = next((q for q in left if q["paper"] not in papers), left[0])
+                out.append(pick)
+                papers.add(pick["paper"])
+    return out
+
+
+COST_KEYS = ("calls", "input", "cached", "output", "eur", "unpriced_calls")
+
+
+def _add_cost(a: dict, b: dict) -> dict:
+    out = {k: (a.get(k) or 0) + (b.get(k) or 0) for k in COST_KEYS}
+    out["eur"] = round(out["eur"], 4)
+    return out
+
+
+def _answers_cost(rows) -> dict:
+    """What saved answers cost, from each answer's own usage record (for partial files written before 7 Dec 2026)."""
+    total: dict = {}
+    for r in rows:
+        for c in ("alone", "search", "with_store"):
+            u = (r.get(c) or {}).get("usage") or {}
+            total = _add_cost(total, {k: u.get(k, 0) for k in ("calls", "input", "cached", "output", "eur")})
+    return total
+
+
 def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: float = 2.0, estimate: int | None = None,
         budget: int | None = None) -> dict:
     """Ask every question three ways, three at a time. Progress is saved after each question, so a run
@@ -267,7 +311,7 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
     if limit:
         qs = qs[:limit]
     if estimate:
-        qs = qs[:estimate]
+        qs = _spread(qs, estimate)
     route = route_name()
     meter = Meter(cap=max_eur, label="This evaluation run")
     load_env()
@@ -284,10 +328,15 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
     partial = out / (f"partial-budget{budget}.json" if budget else "partial.json")
     conds_run = ("with_store", "search") if budget else ("alone", "with_store", "search")
     done: dict[str, dict] = {}
+    earlier: dict = {}  # what the answers resumed from a partial file cost, so the report and cap cover the whole run
     if partial.exists():
         saved = json.loads(partial.read_text())
         if saved.get("route") == route:
             done = {r["id"]: r for r in saved["results"]}
+            earlier = saved.get("cost") or _answers_cost(saved["results"])
+    if earlier.get("eur"):
+        print(f"Resumed answers already cost EUR {earlier['eur']:.2f}; this run's cap counts them.", flush=True)
+        meter.cap = max(0.0, max_eur - earlier["eur"])
     lost = lambda r: any(r.get(c, {}).get("error") or c not in r for c in conds_run)
     stale = lambda q: done[q["id"]].get("question") != q["question"] or done[q["id"]].get("expected") != q["answer"]
     todo = [q for q in qs if q["id"] not in done or lost(done[q["id"]]) or stale(q)]
@@ -331,13 +380,14 @@ def run(limit: int | None, papers: list[str] | None, workers: int = 3, max_eur: 
             row = f.result()
             with save_lock:
                 done[row["id"]] = row
-                partial.write_text(json.dumps({"route": route, "results": list(done.values())}, indent=2))
+                partial.write_text(json.dumps({"route": route, "results": list(done.values()),
+                                               "cost": _add_cost(earlier, meter.summary())}, indent=2))
             mark = lambda c: "-" if c not in conds_run else "not run" if c not in row else "error" if row[c].get("error") else ("right" if row[c]["correct"] else "wrong")
             print(f"{sum(q['id'] in done for q in qs)}/{len(qs)} {row['id']}: alone {mark('alone')}, plain search {mark('search')}, "
                   f"with the store {mark('with_store')}; EUR {meter.eur:.2f} spent", flush=True)
 
-    cost = meter.summary()
-    print(f"\nThis run: {cost['calls']} model calls, {cost['input']:,} input tokens ({cost['cached']:,} cached), "
+    cost = dict(_add_cost(earlier, meter.summary()), cap_eur=max_eur)
+    print(f"\nThis run, resumed answers included: {cost['calls']} model calls, {cost['input']:,} input tokens ({cost['cached']:,} cached), "
           f"{cost['output']:,} output tokens, EUR {cost['eur']:.2f}" + (" (stopped at the cap)" if meter.over else ""), flush=True)
     if cost["unpriced_calls"]:
         print(f"{cost['unpriced_calls']} calls were to a model with no price in spend.PRICES, so the cap could not apply to them.")
@@ -462,8 +512,8 @@ def _full_runs() -> list[dict]:
     latest: dict[str, dict] = {}
     for f in sorted((EVALS / "results").glob("2*.json")):  # budget runs and partial files are left out
         r = json.loads(f.read_text())
-        if r.get("budget") or r.get("n") != n or "search" not in r.get("score", {}):
-            continue
+        if r.get("budget") or r.get("n") != n or "search" not in r.get("score", {}) or r.get("errors"):
+            continue  # a run that stopped at its cap or lost answers is resumed, never shown
         latest[r["route"].split(" on ")[0]] = r  # files sort by time, so the last one wins
     order = lambda m: (MODEL_ORDER.index(m) if m in MODEL_ORDER else len(MODEL_ORDER), m)
     return [latest[m] for m in sorted(latest, key=order)]
