@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Relate_1.5.0-one_file_per_paper-018BFF" alt="Relate 1.5.0, one single-file store per paper">
-  <img src="https://img.shields.io/badge/tests-89_passing-2ea043" alt="89 tests passing">
+  <img src="https://img.shields.io/badge/tests-92_passing-2ea043" alt="92 tests passing">
   <img src="https://img.shields.io/badge/library-8_papers%2C_16.8_MB-DD611C" alt="Library of 8 papers, 16.8 MB">
   <img src="https://img.shields.io/badge/API_key-only_for_Ask-5D6B7A" alt="An API key is needed only for Ask">
   <img src="https://img.shields.io/badge/agent-read--only_Cypher-5D6B7A" alt="The agent only reads, through Cypher">
@@ -48,9 +48,9 @@
 | Criterion | Where to look |
 |---|---|
 | Relate and connected context (30) | [How it uses Relate](#how-it-uses-relate): one single-file store per paper in [`store/`](./store/), a library store linking the same result across papers, the census library ([`census/library.rl`](./census/library.rl), 93 papers) and a ledger store of every answer. Every panel on the site shows the Cypher it ran; Explore runs your own, on the server or in the browser tab through Relate's WebAssembly build. Held to five queries per answer, Gemini answered 34 of 36 questions with the store and 29 with a keyword search over the same facts ([`evals/EQUAL_BUDGET.md`](./evals/EQUAL_BUDGET.md)). |
-| Functionality and completeness (25) | `./run.sh`, then Add a paper with any arXiv id (LoRA reads in about 10 seconds). 89 tests run on Linux and macOS with Python 3.11 to 3.13 on every push. Or open [provenome.web.app](https://provenome.web.app) with nothing installed. |
+| Functionality and completeness (25) | `./run.sh`, then Add a paper with any arXiv id (LoRA reads in about 10 seconds). 92 tests run on Linux and macOS with Python 3.11 to 3.13 on every push. Or open [provenome.web.app](https://provenome.web.app) with nothing installed. |
 | Usefulness (20) | [Use case](#use-case) and [What it found in 93 papers](#what-it-found-in-93-papers): for reviewers, for anyone choosing a model by its benchmark table, and for authors before they post a new version (`provenome check`). |
-| Documentation and reproducibility (15) | [Setup and run](#setup-and-run). The 36 evaluation questions keep the Cypher behind each answer ([`evals/questions.json`](./evals/questions.json)); `python -m provenome.evaluate run` repeats the evaluation with your own key, and `--budget 5` the equal-budget test. |
+| Documentation and reproducibility (15) | [Setup and run](#setup-and-run). The 36 evaluation questions keep the Cypher behind each answer ([`evals/questions.json`](./evals/questions.json)); `python -m provenome.evaluate run` repeats the evaluation with your own key (`PROVENOME_GEMINI_MODEL` picks the model), and `--budget 5` the equal-budget test. |
 | Creativity (10) | Every number of a published paper across its arXiv versions, the drafts its LaTeX hides, and the same result across papers; agents' answers kept with the numbers they read. |
 
 ## Use case
@@ -166,7 +166,7 @@ Provenome started on 24 November 2026 with one paper checked by hand. Both Hyena
 
 A page made by hand proves nothing about the next paper, so the next day it became a pipeline for any arXiv id, with HyenaDNA as the test it must pass (`tests/test_hyenadna.py`). Reading the LaTeX source in place of the PDF changed what it could find: v2’s source keeps a commented-out draft of Table 4.1 that reads 91.1 (+3.5), exactly 87.6 + 3.5, consistent with a cell corrected between the versions.
 
-Then it was measured. On 36 questions about facts no model could know, Gemini 4 Neon answered none alone and all 36 with the store. Given the same facts as text behind a keyword search it answered them too, with twice the tool calls and 3.5 times as much text read by the time it answered ([`evals/RESULTS.md`](./evals/RESULTS.md)). Held to the same five queries per answer, the store answered 34 and keyword search 29: the search ran out on counts, mostly of commits between two posting dates, while none of the store's answers was wrong and its other two timed out at Google ([`evals/EQUAL_BUDGET.md`](./evals/EQUAL_BUDGET.md)). The census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
+Then it was measured. On 36 questions about facts no model could know, Gemini 4 Neon answered none alone and all 36 with the store. Given the same facts as text behind a keyword search it answered them too, with twice the tool calls and 3.5 times as much text read by the time it answered ([`evals/RESULTS.md`](./evals/RESULTS.md)). Gemini 4 Hydrogen, at half Neon's price, also answered none alone and all 36 with the store, but only 28 with keyword search: on four commit counts, three counts of changed numbers and the HyenaDNA rebuild, the search gave up after a median of 38 searches, where the store needed a median of 7.5 queries. Held to the same five queries per answer, the store answered 34 and keyword search 29: the search ran out on counts, mostly of commits between two posting dates, while none of the store's answers was wrong and its other two timed out at Google ([`evals/EQUAL_BUDGET.md`](./evals/EQUAL_BUDGET.md)). The census read 93 papers in 34 minutes with none failing ([`census/RESULTS.md`](./census/RESULTS.md)).
 
 ## What this is not
 
