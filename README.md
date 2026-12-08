@@ -1,5 +1,5 @@
 <!-- README open items (clear each line when done, delete the block when empty):
-- Video link: 1 to 2 minute demo, after filming
+- Video link: the finished demo, after the unlisted YouTube upload on submission day
 - Devpost link: after submission (not before Faith says: the project gallery is public)
 -->
 <p align="center">
@@ -47,10 +47,10 @@
 
 | Criterion | Where to look |
 |---|---|
-| Relate and connected context (30) | [How it uses Relate](#how-it-uses-relate): one single-file store per paper in [`store/`](./store/), a library store linking the same result across papers, the census library ([`census/library.rl`](./census/library.rl), 93 papers) and a ledger store of every answer. Every panel on the site shows the Cypher it ran; Explore runs your own, on the server or in the browser tab through Relate's WebAssembly build. Held to five queries per answer, Gemini answered 34 of 36 questions with the store and 29 with a keyword search over the same facts ([`evals/EQUAL_BUDGET.md`](./evals/EQUAL_BUDGET.md)). |
+| Relate and connected context (30) | [How it uses Relate](#how-it-uses-relate): one single-file store per paper in [`store/`](./store/), a library store linking the same result across papers, the census library ([`census/library.rl`](./census/library.rl), 93 papers) and a ledger store of every answer. Every panel on the site shows the Cypher it ran; Explore runs your own, on the server or in the browser tab through Relate's WebAssembly build. Gemini 4 Hydrogen answered all 36 evaluation questions with the store and 28 with a keyword search over the same facts ([`evals/RESULTS.md`](./evals/RESULTS.md)); held to five queries per answer, Gemini 4 Neon answered 34 with the store and 29 with keyword search ([`evals/EQUAL_BUDGET.md`](./evals/EQUAL_BUDGET.md)). |
 | Functionality and completeness (25) | `./run.sh`, then Add a paper with any arXiv id (LoRA reads in about 10 seconds). 92 tests run on Linux and macOS with Python 3.11 to 3.13 on every push. Or open [provenome.web.app](https://provenome.web.app) with nothing installed. |
 | Usefulness (20) | [Use case](#use-case) and [What it found in 93 papers](#what-it-found-in-93-papers): for reviewers, for anyone choosing a model by its benchmark table, and for authors before they post a new version (`provenome check`). |
-| Documentation and reproducibility (15) | [Setup and run](#setup-and-run). The 36 evaluation questions keep the Cypher behind each answer ([`evals/questions.json`](./evals/questions.json)); `python -m provenome.evaluate run` repeats the evaluation with your own key (`PROVENOME_GEMINI_MODEL` picks the model), and `--budget 5` the equal-budget test. |
+| Documentation and reproducibility (15) | [Setup and run](#setup-and-run). The 36 evaluation questions keep the Cypher behind each answer ([`evals/questions.json`](./evals/questions.json)); `python -m provenome.evaluate run` repeats the evaluation with your own Gemini key (`PROVENOME_GEMINI_MODEL` picks the model), and `--budget 5` the equal-budget test. |
 | Creativity (10) | Every number of a published paper across its arXiv versions, the drafts its LaTeX hides, and the same result across papers; agents' answers kept with the numbers they read. |
 
 ## Use case
@@ -97,7 +97,7 @@ Provenome read every ICLR 2024 oral paper with an arXiv copy (71 of 86) and 22 D
 |---|---|
 | Site (`web/`) | Library, Add a paper, Across papers (the same result in every paper that reports it), Census (what Provenome found across 93 papers, `census/RESULTS.md`), Ledger (every Ask answer and the numbers it read), and per paper: Overview, Numbers, Timeline, Checks, Rebuilds, Ask, Explore. Shows the Cypher behind every panel; Explore draws the store’s schema and runs your own Cypher on it, on the server (read-only) or in the tab (Relate’s WebAssembly build in a web worker). |
 | API (`provenome/api.py`) | Opens a paper’s store read-only for each request, runs Cypher, returns the answer with its queries. Runs ingestion jobs in the background. |
-| Agent (`provenome/ask.py`) | Optional. A language model with read-only Cypher on the paper’s store and the library store: Claude Opus 5.5 or Gemini 4 Neon, with your own key. Every answer goes into the ledger store with its queries and the numbers they read. |
+| Agent (`provenome/ask.py`) | Optional. Gemini with read-only Cypher on the paper’s store and the library store, on your own key: Gemini 4 Neon by default, Gemini 4 Hydrogen or another Gemini model if you choose. Every answer goes into the ledger store with its queries and the numbers they read. |
 | Relate | One single-file store per paper: every number, version, draft, claim, check, commit, issue and checkpoint, and how they connect. The same graph loads into Relate’s WebAssembly build in the browser. |
 | Pipeline (`provenome/`) | Reads arXiv, the LaTeX source, git, GitHub and Hugging Face; matches numbers across versions; runs the checks; writes the store. |
 
@@ -115,7 +115,7 @@ cp .env.example .env
 # (CI runs this on Linux and macOS with Python 3.11, 3.12 and 3.13 on every push)
 ./run.sh
 
-# add any arXiv paper from the command line (or use "Add a paper" in the site); LoRA takes about 9 seconds
+# add any arXiv paper from the command line (or use "Add a paper" in the site); LoRA takes about 10 seconds
 .venv/bin/python -m provenome ingest 2106.09685
 
 # query a store yourself
@@ -133,19 +133,18 @@ claude mcp add provenome -- "$PWD/mcp.sh"
 
 The MCP server (`provenome/mcp_server.py`) offers ten read-only tools that call the same functions as the site: `list_papers`, `paper_overview`, `find_numbers`, `number_history`, `paper_checks`, `search_library`, `shared_results`, `census_summary`, `get_schema` and `read_cypher`. Every answer carries the Cypher it ran. For Claude Desktop, add `"provenome": {"command": "/path/to/Provenome/mcp.sh"}` under `mcpServers` in its configuration file.
 
-No account, key or server is needed for anything except Ask: the committed stores open offline, and adding a paper only needs the network. **Ask runs on your own key.** Put one line in `.env` (copied from [`.env.example`](./.env.example)), then run `./run.sh` again:
+No account, key or server is needed for anything except Ask: the committed stores open offline, and adding a paper only needs the network. **Ask runs on Gemini, with your own key.** Put one line in `.env` (copied from [`.env.example`](./.env.example)), then run `./run.sh` again:
 
-| Provider | Model | Where the key goes |
+| Route | Model | Where the key goes |
 |---|---|---|
-| Anthropic | Claude Opus 5.5 (`claude-opus-5-5`) | `ANTHROPIC_API_KEY=`, a key from console.anthropic.com |
-| Google, Gemini API | Gemini 4 Neon (`gemini-4-neon`) | `GEMINI_API_KEY=`, a key from aistudio.google.com/apikey |
+| Gemini API | Gemini 4 Neon (`gemini-4-neon`) | `GEMINI_API_KEY=`, a key from aistudio.google.com/apikey |
 | Google Cloud, Vertex AI | Gemini 4 Neon (`gemini-4-neon`) | `PROVENOME_GCP_PROJECT=`, your project, signed in with `gcloud auth application-default login` |
 
-Every model call is counted from the provider's own usage figures, and each answer stops at a cost cap (`provenome/spend.py`). Without a key, Ask shows the answers saved in [`store/answers/`](./store/answers/), each with the Cypher it ran, and [provenome.web.app](https://provenome.web.app) answers live, up to 40 questions or EUR 2 a day.
+`PROVENOME_GEMINI_MODEL=gemini-4-hydrogen` switches to Gemini 4 Hydrogen, the evaluation's second model, at half Neon's price. Every model call is counted from Google's own usage figures, and each answer stops at EUR 0.50 (`provenome/spend.py`). Without a key, Ask shows the answers saved in [`store/answers/`](./store/answers/), each with the Cypher it ran, and [provenome.web.app](https://provenome.web.app) answers live, up to 40 questions or EUR 2 a day.
 
 ## Where the data lives
 
-The persistent Relate stores are in [`store/`](./store/), committed so you can open and query them without running anything else: eight papers, 9,833 nodes, 33,331 relationships and 6,593 numbers, 16.8 MB in all (counted on 26 November 2026).
+The persistent Relate stores are in [`store/`](./store/), committed so you can open and query them without running anything else: eight papers, 9,833 nodes, 33,331 relationships and 6,593 numbers, 16.8 MB in all (counted on 8 December 2026).
 
 | Paper | Versions | Numbers | Changed | Findings |
 |---|---|---|---|---|
@@ -158,7 +157,7 @@ The persistent Relate stores are in [`store/`](./store/), committed so you can o
 | Mamba (2312.00752) | 2 | 325 | 0 | 0 |
 | Reflexion (2303.11366) | 4 | 56 | 0 | 0 |
 
-Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licence each paper’s authors chose on arXiv recorded in its store; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Any store also opens in Neo4j Browser through Relate's command-line tool, which its documentation installs separately from the Python package: `relate serve --database store/2306.15794.rl --bolt 7687 --read-only`, then connect https://browser.neo4j.io to `neo4j://127.0.0.1:7687` (from Relate's guide; not part of the tests here). Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 36 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds the last run.
+Sources: arXiv metadata (CC0) and each version’s LaTeX source, with the licence each paper’s authors chose on arXiv recorded in its store; the GitHub repositories’ commit history and issues; the Hugging Face model API. The stores keep short excerpts of these (captions, commit messages, issue titles) under their authors’ own licences. Material that code cannot find, such as HyenaDNA’s two laptop rebuilds and nine notes checked by hand, sits in [`store/attachments/`](./store/attachments/) and always names its source. Any store also opens in Neo4j Browser through Relate's command-line tool, which its documentation installs separately from the Python package: `relate serve --database store/2306.15794.rl --bolt 7687 --read-only`, then connect https://browser.neo4j.io to `neo4j://127.0.0.1:7687` (from Relate's guide; not part of the tests here). Downloads are cached in `.cache/`, which is not committed. `evals/questions.json` holds 36 questions about the committed papers, each with the Cypher query that produced its answer, and [`evals/RESULTS.md`](./evals/RESULTS.md) holds each model’s latest full run.
 
 ## The journey
 
@@ -191,10 +190,11 @@ web/                the site: React, TypeScript, Vite (web/dist, the built site,
   src/relate/       Relate’s WebAssembly build in a web worker, for Explore’s This tab
 store/              one Relate store per paper, committed for judges
   attachments/      rebuilds and hand-checked notes, each with its source
+  answers/          Ask answers saved with the Cypher they ran, shown when no key is set
 evals/              questions about the papers, with the Cypher behind each answer
 census/             the 93-paper census: the paper list, the scripts and the results
 tests/              the store, API, library and census, the table reader, the browser build, and the HyenaDNA scorecard
-docs/SPEC.md        the build spec
+docs/SPEC.md        the design: pipeline stages, graph model, checks and API
 run.sh              one command: set up and serve on port 8000
 Dockerfile, deploy/  the hosted copy: Cloud Run behind Firebase Hosting
 assets/readme/      the logo, the GIF and the schema figure above
@@ -207,7 +207,7 @@ assets/readme/      the logo, the GIF and the schema figure above
 | Graph | Relate by Neo4j 1.5.0, single-file stores, Cypher; `@relate/relate-wasm` 1.5.0 in the browser |
 | Pipeline and API | Python, FastAPI, httpx, rapidfuzz, git |
 | Site | React 18, TypeScript, Vite, dagre (graph layout), lucide icons, Figtree |
-| Agent (optional) | Gemini 4 Neon on Vertex AI (google-genai), or Claude Opus 5.5 through the Anthropic SDK tool runner |
+| Agent (optional) | Gemini 4 Neon or Gemini 4 Hydrogen through google-genai, on the Gemini API or Vertex AI |
 | Sources | arXiv OAI-PMH and e-prints, GitHub, Hugging Face |
 
 ## License

@@ -1,5 +1,5 @@
 """Recall on HyenaDNA: the pipeline, run on arXiv 2306.15794, must rediscover what was checked by hand
-in research/06. Needs the network the first time (sources are cached in .cache/ afterwards).
+against both arXiv versions and the code. Needs the network the first time (sources are cached in .cache/ afterwards).
 
 Run:  .venv/bin/python -m pytest tests/test_hyenadna.py -q
 """

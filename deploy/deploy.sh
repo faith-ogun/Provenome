@@ -31,7 +31,7 @@ gcloud projects add-iam-policy-binding "$P" --member="serviceAccount:$RUN_SA" --
 # keep the CPU on (Cloud Run gives it only while a request is open) and stay inside Firebase Hosting's 60-second limit.
 gcloud run deploy provenome --source . --project="$P" --region="$R" --service-account="$RUN_SA" \
   --allow-unauthenticated --min-instances=0 --max-instances=1 --memory=2Gi --cpu=1 --timeout=600 --cpu-boost \
-  --set-env-vars=PROVENOME_GCP_PROJECT=$P,PROVENOME_GCP_REGION=global,PROVENOME_PROVIDER=gemini,PROVENOME_GEMINI_MODEL=gemini-4-neon,PROVENOME_ASK_DAILY=40,PROVENOME_ASK_DAILY_EUR=2,PROVENOME_MAX_EUR_PER_ANSWER=0.5 \
+  --set-env-vars=PROVENOME_GCP_PROJECT=$P,PROVENOME_GCP_REGION=global,PROVENOME_GEMINI_MODEL=gemini-4-neon,PROVENOME_ASK_DAILY=40,PROVENOME_ASK_DAILY_EUR=2,PROVENOME_MAX_EUR_PER_ANSWER=0.5 \
   --quiet
 
 # The address people use, https://provenome.web.app: a Firebase Hosting site (firebase.json "site") whose every path

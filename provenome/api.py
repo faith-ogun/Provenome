@@ -521,7 +521,7 @@ class Question(BaseModel):
 
 @app.get("/api/model")
 def model_route():
-    """Which model Ask will use: Gemini on Google Cloud, Claude, or none."""
+    """Which model Ask will use: Gemini through your key or your Google Cloud project, or none."""
     from .ask import connected
     return connected()
 
