@@ -1,0 +1,11 @@
+{"meta": {"dataset": "human_enhancers_cohn", "epochs": 10, "seed": 2, "max_length": 500, "batch_size": 128, "lr": 0.0006, "wd": 0.1, "clip": 1.0, "device": "mps", "max_steps": 0, "out": "runs/cohn_seed2.jsonl", "n_train": 20843, "n_test": 6948, "n_classes": 2, "n_backbone_tensors_loaded": 59, "n_params": 436354, "special_hp_groups": [{"weight_decay": 0.0, "lr": 0.0006}], "steps_per_epoch": 163, "scheduler": {"t_initial": 2180, "warmup_t": 21.8, "config_train_len": 27791}, "torch": "2.10.0", "started": "2026-11-24 17:13:53", "test_acc_before_finetune": 0.5}}
+{"epoch": 1, "step": 163, "train_loss": 0.5716691986101692, "test_loss": 0.5559385581886761, "test_acc": 0.7082613701784686, "lr": 0.0005926755141187517, "elapsed_s": 64.9}
+{"epoch": 2, "step": 326, "train_loss": 0.5373628336614699, "test_loss": 0.593580824654886, "test_acc": 0.6941565918249856, "lr": 0.0005709240539034785, "elapsed_s": 137.2}
+{"epoch": 3, "step": 489, "train_loss": 0.5135908286487885, "test_loss": 0.5478912116332375, "test_acc": 0.7281232009211284, "lr": 0.0005359400215547575, "elapsed_s": 222.9}
+{"epoch": 4, "step": 652, "train_loss": 0.49280747061343577, "test_loss": 0.5394200208067688, "test_acc": 0.7274035693724813, "lr": 0.0004896448886901911, "elapsed_s": 452.1}
+{"epoch": 5, "step": 815, "train_loss": 0.4601452804736188, "test_loss": 0.5581133924274522, "test_acc": 0.7225100748416811, "lr": 0.0004345813806007271, "elapsed_s": 1064.9}
+{"epoch": 6, "step": 978, "train_loss": 0.4211035527252095, "test_loss": 0.6090272256678799, "test_acc": 0.7104202648244099, "lr": 0.0003737738189798995, "elapsed_s": 1208.9}
+{"epoch": 7, "step": 1141, "train_loss": 0.3689565893979515, "test_loss": 0.6427137476998496, "test_acc": 0.6984743811168682, "lr": 0.00031056201333352483, "elapsed_s": 2059.9}
+{"epoch": 8, "step": 1304, "train_loss": 0.3066362127806835, "test_loss": 0.6797251001334973, "test_acc": 0.7107081174438687, "lr": 0.0002484178244590155, "elapsed_s": 2160.1}
+{"epoch": 9, "step": 1467, "train_loss": 0.24502282650907237, "test_loss": 0.781336365448859, "test_acc": 0.6925734024179621, "lr": 0.00019075447510699816, "elapsed_s": 2245.9}
+{"epoch": 10, "step": 1630, "train_loss": 0.18894295779335712, "test_loss": 0.908702589000994, "test_acc": 0.6865284974093264, "lr": 0.00014073908129347013, "elapsed_s": 2332.1}

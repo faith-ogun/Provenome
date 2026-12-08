@@ -1,12 +1,12 @@
 {
-  "about": "Reviewer material for HyenaDNA (arXiv 2306.15794) that the pipeline cannot find by itself: two laptop rebuilds and notes checked by hand against the code. Every entry names its source. See research/06 HyenaDNA - verified.md.",
+  "about": "Reviewer material for HyenaDNA (arXiv 2306.15794) that the pipeline cannot find by itself: two laptop rebuilds and notes checked by hand against the code. Every entry names its source. The full check, the rebuild script and its run logs are in evidence/hyenadna/.",
   "rebuilds": [
     {
       "id": "rebuild-coding",
       "number": {"table": "4.1", "row": "Coding vs Intergenomic", "column": "HyenaDNA"},
       "final": 90.46, "sd_final": 0.06, "best": 90.72, "sd_best": 0.11, "epochs": 10,
       "machine": "Apple M4, 16 GB, PyTorch 2.10 on MPS", "date": "2026-11-24", "by": "Provenome laptop rebuild",
-      "source": "research/06 section 6; runs/coding_seed*.jsonl",
+      "source": "evidence/hyenadna/README.md section 6; evidence/hyenadna/rebuild/runs/coding_seed*.jsonl",
       "settings": "repository defaults (the paper published none): lr 6e-4, batch 128, weight decay 0.1, cosine schedule, 10 of the config's 100 epochs; data revision 85458172ca; 25,000 test sequences",
       "checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen", "commit": "d553021",
       "seeds": [
@@ -20,7 +20,7 @@
       "number": {"table": "4.1", "row": "Human Enhancers Cohn", "column": "HyenaDNA"},
       "final": 68.67, "sd_final": 0.22, "best": 72.55, "sd_best": 0.22, "epochs": 10,
       "machine": "Apple M4, 16 GB, PyTorch 2.10 on MPS", "date": "2026-11-24", "by": "Provenome laptop rebuild",
-      "source": "research/06 section 6; runs/cohn_seed*.jsonl",
+      "source": "evidence/hyenadna/README.md section 6; evidence/hyenadna/rebuild/runs/cohn_seed*.jsonl",
       "settings": "repository defaults (the paper published none): lr 6e-4, batch 128, weight decay 0.1, cosine schedule, max length 500, 10 epochs; data revision 49ef8d0d80; 6,948 test sequences",
       "checkpoint": "LongSafari/hyenadna-tiny-1k-seqlen", "commit": "d553021",
       "seeds": [
@@ -37,7 +37,7 @@
      "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.1"}, {"table": "4.2"}]},
     {"id": "note-epoch-on-test", "title": "The kept epoch is chosen on the test set",
      "text": "The checkpoint callback keeps the epoch with the best 'val' score, which is the test score. In the Cohn rebuild this choice is worth 3.9 points, ten times the 0.4 change between v1 and v2.",
-     "source": "configs/pipeline/genomic_benchmark.yaml line 12; configs/pipeline/nucleotide_transformer.yaml line 18; research/06 section 6",
+     "source": "configs/pipeline/genomic_benchmark.yaml line 12; configs/pipeline/nucleotide_transformer.yaml line 18; evidence/hyenadna/README.md section 6",
      "author": "Reviewer, checked by hand", "verified": true, "about": [{"table": "4.1"}, {"table": "4.2"}]},
     {"id": "note-mcc-per-batch", "title": "MCC is averaged over batches",
      "text": "MCC is worked out on each batch of 128 and then averaged, so the order of the test file changes the score. The shuffle that fixes this was added on 11 Aug 2023.",

@@ -1,6 +1,6 @@
 # Provenome: design
 
-The product: **paste any arXiv paper and get the history of every number in it.** HyenaDNA (arXiv 2306.15794) is the reference case. Its numbers were checked by hand against both arXiv versions, the code repository and a laptop rebuild, and `tests/test_hyenadna.py` requires the pipeline to find the same things by itself.
+The product: **paste any arXiv paper and get the history of every number in it.** HyenaDNA (arXiv 2306.15794) is the reference case. Its numbers were checked by hand against both arXiv versions, the code repository and a laptop rebuild ([`evidence/hyenadna/`](../evidence/hyenadna/)), and `tests/test_hyenadna.py` requires the pipeline to find the same things by itself.
 
 ## What a user does
 

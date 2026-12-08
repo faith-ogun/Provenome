@@ -1,0 +1,11 @@
+{"meta": {"dataset": "human_enhancers_cohn", "epochs": 10, "seed": 1, "max_length": 500, "batch_size": 128, "lr": 0.0006, "wd": 0.1, "clip": 1.0, "device": "mps", "max_steps": 0, "out": "runs/cohn_seed1.jsonl", "n_train": 20843, "n_test": 6948, "n_classes": 2, "n_backbone_tensors_loaded": 59, "n_params": 436354, "special_hp_groups": [{"lr": 0.0006, "weight_decay": 0.0}], "steps_per_epoch": 163, "scheduler": {"t_initial": 2180, "warmup_t": 21.8, "config_train_len": 27791}, "torch": "2.10.0", "started": "2026-11-24 16:59:19", "test_acc_before_finetune": 0.5001439263097294}}
+{"epoch": 1, "step": 163, "train_loss": 0.5715042516222408, "test_loss": 0.548878425418061, "test_acc": 0.7137305699481865, "lr": 0.0005926755141187517, "elapsed_s": 65.0}
+{"epoch": 2, "step": 326, "train_loss": 0.5360840257279207, "test_loss": 0.5663320994884994, "test_acc": 0.701496833621186, "lr": 0.0005709240539034785, "elapsed_s": 133.6}
+{"epoch": 3, "step": 489, "train_loss": 0.5169739938226112, "test_loss": 0.5432561238606771, "test_acc": 0.7243811168681635, "lr": 0.0005359400215547575, "elapsed_s": 209.1}
+{"epoch": 4, "step": 652, "train_loss": 0.4957829341717761, "test_loss": 0.5577649109378654, "test_acc": 0.7127230857800806, "lr": 0.0004896448886901911, "elapsed_s": 292.0}
+{"epoch": 5, "step": 815, "train_loss": 0.4644370362951151, "test_loss": 0.5665850839741147, "test_acc": 0.7135866436384571, "lr": 0.0004345813806007271, "elapsed_s": 412.3}
+{"epoch": 6, "step": 978, "train_loss": 0.4260574364876076, "test_loss": 0.5762947095696378, "test_acc": 0.7197754749568221, "lr": 0.0003737738189798995, "elapsed_s": 503.2}
+{"epoch": 7, "step": 1141, "train_loss": 0.38046295713601663, "test_loss": 0.6280559831881701, "test_acc": 0.701496833621186, "lr": 0.00031056201333352483, "elapsed_s": 598.3}
+{"epoch": 8, "step": 1304, "train_loss": 0.3276920027958308, "test_loss": 0.6704954126475525, "test_acc": 0.7027921704087507, "lr": 0.0002484178244590155, "elapsed_s": 691.3}
+{"epoch": 9, "step": 1467, "train_loss": 0.27249069796930614, "test_loss": 0.7499651516314272, "test_acc": 0.7078295912492804, "lr": 0.00019075447510699816, "elapsed_s": 785.1}
+{"epoch": 10, "step": 1630, "train_loss": 0.21542269240835832, "test_loss": 0.8291656634693662, "test_acc": 0.6889752446747266, "lr": 0.00014073908129347013, "elapsed_s": 862.7}

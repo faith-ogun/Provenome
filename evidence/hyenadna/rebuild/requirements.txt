@@ -1,0 +1,9 @@
+# The versions the rebuild ran with (Python 3.14.0, Apple M4, 24 November 2026)
+torch==2.10.0
+torchvision==0.25.0
+transformers==5.1.0
+einops==0.8.2
+numpy==2.3.4
+pandas==2.3.3
+pyarrow==26.0.1
+scikit-learn==1.8.0

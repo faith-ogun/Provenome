@@ -1,0 +1,16 @@
+{
+  "katarinagresova/Genomic_Benchmarks_demo_coding_vs_intergenomic_seqs": {
+    "sha": "85458172cab6cffad46cb172e64ca94780506ed6",
+    "last_modified": "2023-10-04 13:10:11+00:00",
+    "card_license": null
+  },
+  "katarinagresova/Genomic_Benchmarks_human_enhancers_cohn": {
+    "sha": "49ef8d0d80087ece7441096afcef0123b0781ce0",
+    "last_modified": "2023-03-13 19:34:39+00:00",
+    "card_license": null
+  },
+  "LongSafari/hyenadna-tiny-1k-seqlen": {
+    "sha": "eed1f6737819a3f79b415a42fb1911fa61ef33e9",
+    "license": "bsd-3-clause"
+  }
+}
