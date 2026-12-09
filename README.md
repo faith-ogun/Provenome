@@ -1,7 +1,3 @@
-<!-- README open items (clear each line when done, delete the block when empty):
-- Video link: the finished demo, after the unlisted YouTube upload on submission day
-- Devpost link: after submission (not before Faith says: the project gallery is public)
--->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/provenome-logo-reversed.png">
@@ -21,7 +17,7 @@
   <b>Context, connected</b>&nbsp;·&nbsp;Relate by Neo4j Hackathon 2026&nbsp;·&nbsp;Public papers only, read-only agent
 </p>
 <p align="center">
-  <b>Live:</b> <a href="https://provenome.web.app">provenome.web.app</a>&nbsp;·&nbsp;<b>Run:</b> <code>./run.sh</code>&nbsp;·&nbsp;<b>Video:</b> <i>link on submission</i>&nbsp;·&nbsp;<b>Devpost:</b> <i>link on submission</i>
+  <b>Live:</b> <a href="https://provenome.web.app">provenome.web.app</a>&nbsp;·&nbsp;<b>Run:</b> <code>./run.sh</code>&nbsp;·&nbsp;<b>Video:</b> <a href="https://www.youtube.com/watch?v=JfyQFjt6R3o">1:55 on YouTube</a>&nbsp;·&nbsp;<b>Devpost:</b> <a href="https://devpost.com/software/provenome">devpost.com/software/provenome</a>
 </p>
 
 <p align="center">
